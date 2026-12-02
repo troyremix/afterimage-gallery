@@ -1,6 +1,6 @@
-import { checkOrigin, cookies, digest, HttpError, passwordHash, randomToken, requireString, sessionCookie, validPassword, validUsername, verifyPassword } from './auth';
+import { checkOrigin, cookies, digest, HttpError, passwordHash, randomToken, requireString, sessionCookie, validPassword, validSetupCode, validUsername, verifyPassword } from './auth';
 import { defaults } from './model';
-type Env={DB?:D1Database;BUCKET?:R2Bucket};
+type Env={DB?:D1Database;BUCKET?:R2Bucket;GALLERY_SETUP_SHA256?:string};
 type Row=Record<string,any>;
 const now=()=>Date.now(); const id=()=>crypto.randomUUID();
 const json=(v:unknown,status=200,extra:Record<string,string>={})=>Response.json(v,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin',...extra}});
@@ -46,15 +46,20 @@ export async function handleApi(req:Request,env:Env):Promise<Response>{
  try{
  const db=env.DB;if(!db)throw new HttpError(503,'数据库尚未连接');checkOrigin(req);
  const path=new URL(req.url).pathname.replace(/^\/api\//,'').split('/');const method=req.method;const user=await userFor(req,db);
- if(path[0]==='session'&&method==='GET'){const count=await first(db,"SELECT id FROM users WHERE role='admin' LIMIT 1");return json({user,needsSetup:!count,canSetup:!count&&!!req.headers.get('oai-authenticated-user-id')});}
+ if(path[0]==='session'&&method==='GET'){const count=await first(db,"SELECT id FROM users WHERE role='admin' LIMIT 1");return json({user,needsSetup:!count,canSetup:!count&&!!env.GALLERY_SETUP_SHA256});}
  if(path[0]==='auth'){
    if(path[1]==='logout'&&method==='POST'){const token=cookies(req).ai_session;if(token)await run(db,'DELETE FROM sessions WHERE hash=?',digest(token));return json({ok:true},200,{'Set-Cookie':sessionCookie(req,'ai_session','',0)});}
    if(method!=='POST')throw new HttpError(405,'不支持的操作');const b=await body(req);const username=validUsername(b.username);
    await rateLimit(db,'auth-ip:'+clientKey(req),40);await rateLimit(db,'auth-user:'+username);
    if(path[1]==='setup'){
-      if(!req.headers.get('oai-authenticated-user-id'))throw new HttpError(403,'首次设置需要从所有者的私有验收入口打开');
       if(await first(db,"SELECT id FROM users WHERE role='admin'"))throw new HttpError(409,'管理员已创建，请登录');
-      const password=validPassword(b.password);const recovery=randomToken();await run(db,'INSERT INTO users (id,username,password_hash,role,active,recovery_hash,created_at) VALUES (?,?,?,?,?,?,?)','owner',username,passwordHash(password),'admin',1,digest(recovery),now());
+      if (!validSetupCode(b.setupCode, env.GALLERY_SETUP_SHA256)) throw new HttpError(403, '管理员启用码不正确');
+      const password = validPassword(b.password);
+      const recovery = randomToken();
+      const created = await run(db,
+        'INSERT INTO users (id,username,password_hash,role,active,recovery_hash,created_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',
+        'owner', username, passwordHash(password), 'admin', 1, digest(recovery), now());
+      if (!created.meta.changes) throw new HttpError(409, '管理员已创建，请登录');
       return json({ok:true,recovery},201,{'Set-Cookie':await newSession(req,db,'owner')});
    }
    const u=await first(db,'SELECT * FROM users WHERE username=?',username);

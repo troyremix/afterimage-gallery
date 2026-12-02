@@ -1,6 +1,11 @@
 import { scryptSync, randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 export const randomToken = () => randomBytes(32).toString('hex');
 export const digest = (s: string | Uint8Array) => createHash('sha256').update(s).digest('hex');
+export function validSetupCode(input: unknown, expectedHash?: string) {
+  if (typeof input !== 'string' || input.length > 128 || !expectedHash || !/^[a-f0-9]{64}$/.test(expectedHash)) return false;
+  const actual = Buffer.from(digest(input.trim()), 'hex');
+  return timingSafeEqual(actual, Buffer.from(expectedHash, 'hex'));
+}
 export function passwordHash(password:string) {
   const salt=randomBytes(16).toString('hex');
   const hash=scryptSync(password,salt,32,{N:16384,r:8,p:5,maxmem:48*1024*1024}).toString('hex');
