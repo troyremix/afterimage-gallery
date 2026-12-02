@@ -9,3 +9,5 @@ git clone -b main afterimage-gallery-v16-history.bundle afterimage-gallery
 ```
 
 第 16 版原始提交为 `1fe526c0370111a24fd75f31d7a1c581734ce39d`。备份文件的 SHA-256 为 `410fb277503dde99faeaa973f76e9219db600ffc6a7038502800fe4f2115792e`。
+
+归档各版的原创软件代码采用 MIT 许可证，摄影和第三方组件分别按其原有授权使用。[代码许可证](../LICENSE) · [逐张摄影署名](../public/demo/asset-report.md)
