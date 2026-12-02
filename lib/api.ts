@@ -1,4 +1,6 @@
 import { checkOrigin, cookies, digest, HttpError, passwordHash, randomToken, requireString, sessionCookie, validPassword, validSetupCode, validUsername, verifyPassword } from './auth';
+import { catalogField } from './editor-fields';
+import { imageMime } from './image-format';
 import { defaults, type SiteSettings } from './model';
 import { copyFields, type CopyKey } from './site-copy';
 type Env={DB?:D1Database;BUCKET?:R2Bucket;GALLERY_SETUP_SHA256?:string};
@@ -143,11 +145,26 @@ export async function handleApi(req:Request,env:Env):Promise<Response>{
       if(!a||!await albumAccess(db,a,user,req)||a.download==='none'||(variant==='original'&&a.download!=='original'))throw new HttpError(403,'此作品未开放该版本下载');
    }
    if(!env.BUCKET)throw new HttpError(503,'文件存储尚未连接');const key=variant==='original'?w!.original_key:variant==='display'?w!.display_key:w!.thumb_key;const obj=await env.BUCKET.get(key);if(!obj)throw new HttpError(404,'文件不存在');
-   const headers:Record<string,string>={'Content-Type':variant==='original'?w!.mime:'image/webp','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Length':String(obj.size)};
-   if(download)headers['Content-Disposition']=`attachment; filename*=UTF-8''${encodeURIComponent(variant==='original'?w!.filename:w!.title+'.webp')}`;
+   const headers:Record<string,string>={'Content-Type':variant==='original'?w!.mime:key.endsWith('.jpg')?'image/jpeg':'image/webp','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Length':String(obj.size)};
+   if(download)headers['Content-Disposition']=`attachment; filename*=UTF-8''${encodeURIComponent(variant==='original'?w!.filename:w!.title+(key.endsWith('.jpg')?'.jpg':'.webp'))}`;
    return new Response(obj.body as any,{headers});
  }
  if(path[0]!=='admin')throw new HttpError(404,'未找到');admin(user);
+ if (path[1] === 'inline-text' && path.length === 4 && method === 'PATCH') {
+   const [, , kind, recordId] = path;
+   const changes = await body(req);
+   const field = changes?.field;
+   const spec = typeof field === 'string' && catalogField(kind, field);
+   if (!spec) throw new HttpError(400, '这个字段不能在页面上编辑');
+   const value = requireString(changes.value, spec.label, spec.max, field === 'title' ? 1 : 0);
+   if (field === 'title' && !value.trim()) throw new HttpError(400, '标题需要填写');
+   const previous = requireString(changes.previous, spec.label, spec.max);
+   // Both identifiers are selected by the closed catalogField allowlist.
+   const live = kind === 'works' ? ' AND deleted_at IS NULL' : '';
+   const result = await run(db, 'UPDATE '+kind+' SET '+field+'=? WHERE id=? AND '+field+'=?'+live, value, recordId, previous);
+   if (!result.meta.changes) throw new HttpError(409, '这段文字已更改或移除，请刷新后重新编辑');
+   return json({ok:true});
+ }
  if(path[1]==='check-duplicate'&&method==='GET'){const hash=new URL(req.url).searchParams.get('checksum')||'';if(!/^[a-f0-9]{64}$/.test(hash))throw new HttpError(400,'文件摘要无效');const w=await first(db,'SELECT id,title,deleted_at FROM works WHERE checksum=?',hash);return json({duplicate:!!w,work:w});}
  if(path[1]==='overview'&&method==='GET'){
    return json({works:(await first(db,'SELECT count(*) count FROM works WHERE deleted_at IS NULL'))?.count||0,bytes:(await first(db,'SELECT coalesce(sum(bytes),0) total FROM works'))?.total||0,albums:(await first(db,'SELECT count(*) count FROM albums'))?.count||0});
@@ -172,14 +189,18 @@ export async function handleApi(req:Request,env:Env):Promise<Response>{
      if(!env.BUCKET)throw new HttpError(503,'文件存储尚未连接');if(+(req.headers.get('content-length')||0)>40*1024*1024)throw new HttpError(413,'单张作品不得超过 30 MB');
      const form=await req.formData();const original=form.get('original'),display=form.get('display'),thumb=form.get('thumb');if(!(original instanceof File)||!(display instanceof File)||!(thumb instanceof File))throw new HttpError(400,'请选择完整的图片文件');
      if(original.size>30*1024*1024||display.size>7*1024*1024||thumb.size>1024*1024)throw new HttpError(413,'图片文件太大');
-     const originalBytes=new Uint8Array(await original.arrayBuffer());const sig=Array.from(originalBytes.slice(0,12));const isJpg=sig[0]===255&&sig[1]===216&&sig[2]===255;const isPng=sig.slice(0,8).join(',')==='137,80,78,71,13,10,26,10';const isWebp=String.fromCharCode(...sig.slice(0,4))==='RIFF'&&String.fromCharCode(...sig.slice(8,12))==='WEBP';
-     if(!isJpg&&!isPng&&!isWebp)throw new HttpError(400,'仅支持真实 JPEG、PNG、WebP 图片');
-     const ds=new Uint8Array(await display.arrayBuffer()),ts=new Uint8Array(await thumb.arrayBuffer());for(const bytes of [ds,ts])if(String.fromCharCode(...bytes.slice(0,4))!=='RIFF'||String.fromCharCode(...bytes.slice(8,12))!=='WEBP')throw new HttpError(400,'展示图片需要 WebP 格式');
+     const originalBytes=new Uint8Array(await original.arrayBuffer());
+     const mime = imageMime(originalBytes);
+     if (!mime) throw new HttpError(400,'支持 JPEG、PNG、WebP 或 HEIC / HEIF 照片');
+     const ds=new Uint8Array(await display.arrayBuffer()),ts=new Uint8Array(await thumb.arrayBuffer());
+     const displayMime=imageMime(ds),thumbMime=imageMime(ts);
+     if (!['image/webp','image/jpeg'].includes(displayMime || '') || !['image/webp','image/jpeg'].includes(thumbMime || ''))
+       throw new HttpError(400,'展示副本需要采用 WebP 或 JPEG 格式');
      const checksum=digest(originalBytes);const duplicate=await first(db,'SELECT id,title,deleted_at FROM works WHERE checksum=?',checksum);if(duplicate)return json({duplicate:true,work:duplicate},409);
-     const wid=id(),base=`works/${wid}/`;const keys=[base+'original',base+'display.webp',base+'thumb.webp'];const title=requireString(String(form.get('title')||original.name).replace(/\.[^.]+$/,''),'标题',160,1);const mime=isJpg?'image/jpeg':isPng?'image/png':'image/webp';const width=integer(form.get('width'),1,100000),height=integer(form.get('height'),1,100000);
+     const wid=id(),base=`works/${wid}/`;const keys=[base+'original',base+(displayMime==='image/jpeg'?'display.jpg':'display.webp'),base+(thumbMime==='image/jpeg'?'thumb.jpg':'thumb.webp')];const title=requireString(String(form.get('title')||original.name).replace(/\.[^.]+$/,''),'标题',160,1);const width=integer(form.get('width'),1,100000),height=integer(form.get('height'),1,100000);
      const albumId=String(form.get('albumId')||'');if(albumId&&!await first(db,'SELECT id FROM albums WHERE id=?',albumId))throw new HttpError(400,'目标相册不存在');
      try{
-       await env.BUCKET.put(keys[0],originalBytes,{httpMetadata:{contentType:mime}});await env.BUCKET.put(keys[1],ds,{httpMetadata:{contentType:'image/webp'}});await env.BUCKET.put(keys[2],ts,{httpMetadata:{contentType:'image/webp'}});
+       await env.BUCKET.put(keys[0],originalBytes,{httpMetadata:{contentType:mime}});await env.BUCKET.put(keys[1],ds,{httpMetadata:{contentType:displayMime!}});await env.BUCKET.put(keys[2],ts,{httpMetadata:{contentType:thumbMime!}});
        const commands=[db.prepare('INSERT INTO works(id,title,original_key,display_key,thumb_key,mime,filename,checksum,width,height,bytes,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(wid,title,...keys,mime,original.name.slice(0,200),checksum,width,height,original.size+display.size+thumb.size,now())];if(albumId)commands.push(db.prepare('INSERT INTO album_works(album_id,work_id,sort) VALUES(?,?,?)').bind(albumId,wid,now()));await db.batch(commands);
      }catch(e){await env.BUCKET.delete(keys);throw e;}return json({id:wid},201);
    }

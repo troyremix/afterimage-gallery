@@ -18,6 +18,19 @@ const albumLayouts = [
   { fields: ['demoAlbum3Title', 'demoAlbum3Subtitle', 'demoAlbum3Body', 'demoAlbum3Category'], works: [4, 5] },
 ] as const;
 
+export function recordTextRef(kind: 'works' | 'albums' | 'exhibitions', id: string, field: string) {
+  if (!id.startsWith('demo-')) return 'record:' + kind + ':' + id + ':' + field;
+  let key: CopyKey | undefined;
+  if (kind === 'works') key = field === 'title' ? workFields[id.slice(5)]?.[0] : field === 'description' ? 'demoWorkBody' : undefined;
+  if (kind === 'exhibitions') key = ({ title: 'demoShowTitle', subtitle: 'demoShowSubtitle', description: 'demoShowBody' } as const)[field as 'title'|'subtitle'|'description'];
+  if (kind === 'albums') {
+    const layout = albumLayouts.find((_, i) => id === 'demo-album-' + i);
+    if (field === 'year') key = 'demoAlbumYear';
+    else if (layout) key = layout.fields[['title','subtitle','description','category'].indexOf(field)];
+  }
+  return key ? 'copy:' + key : undefined;
+}
+
 export function demoCatalog(text: CopyReader) {
   const works: Work[] = sources.assets.map((asset, i) => {
     const [title, alt, tag] = workFields[asset.id];
@@ -43,9 +56,10 @@ export function demoCatalog(text: CopyReader) {
   const exhibitions: Exhibition[] = [{
     id: 'demo-exhibition', title: text('demoShowTitle'), subtitle: text('demoShowSubtitle'),
     description: text('demoShowBody'), theme: 'light', published: 1, featured: 1, sort: 0,
-    cover: afternoon[0], works: afternoon, blocks: afternoon.map((work, i) => ({
-      id: 'd' + (i + 1), layout: i === 0 ? 'full' : 'single', workIds: [work.id], text: '',
-    })),
+    cover: afternoon[0], works: afternoon, blocks: [
+      {id:'d1', layout:'pair', workIds:[afternoon[0].id,afternoon[1].id], text:''},
+      {id:'d3', layout:'full', workIds:[afternoon[2].id], text:''},
+    ],
   }];
   return { works, albums, exhibitions };
 }

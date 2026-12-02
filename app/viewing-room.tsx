@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Maximize2 } from 'lucide-react';
+import { recordTextRef } from '@/lib/demo';
 import { useSiteText } from './copy-context';
 import type { Album, Exhibition, SiteSettings, Work } from '@/lib/model';
 
@@ -43,19 +44,19 @@ export function ViewingRoom({ works, exhibitions, settings, navigate, onOpen }: 
                 fetchPriority="high" style={{ objectPosition: work.focus_x + '% ' + work.focus_y + '%' }} />
               <span className="print-magnify" aria-hidden="true"><Maximize2 size={16}/></span>
             </button>
-          ) : <div className="print-mat vacant-print"><span>{text('homeEmpty')}</span></div>}
+          ) : <div className="print-mat vacant-print"><span data-edit="copy:homeEmpty">{text('homeEmpty')}</span></div>}
           {work && (
             <div className="print-label" aria-live="polite">
-              <span>{work.title}</span><span>{counter(index + 1)} / {counter(total)}</span>
+              <span data-edit={recordTextRef('works',work.id,'title')}>{work.title}</span><span>{counter(index + 1)} / {counter(total)}</span>
             </div>
           )}
         </div>
         <div className="room-bill">
-          {kicker && <span className="room-kicker"><i aria-hidden="true"/>{kicker}</span>}
-          <h1>{title}</h1>
-          {show?.subtitle && <p className="room-subtitle" lang="en">{show.subtitle}</p>}
-          {description && <p className="room-description">{description}</p>}
-          <button className="room-admit" onClick={() => navigate(show ? '/exhibitions/' + show.id : '/index')}>
+          {kicker && <span className="room-kicker" data-edit={'copy:'+(show?'homeCurrent':'homeFeatured')}><i aria-hidden="true"/>{kicker}</span>}
+          <h1 data-edit={show?recordTextRef('exhibitions',show.id,'title'):'copy:homeFallbackTitle'}>{title}</h1>
+          {show?.subtitle && <p className="room-subtitle" data-edit={recordTextRef('exhibitions',show.id,'subtitle')} lang="en">{show.subtitle}</p>}
+          {description && <p className="room-description" data-edit={settings.tagline || !show?'identity:tagline':recordTextRef('exhibitions',show.id,'description')}>{description}</p>}
+          <button data-edit={'copy:'+(show?'homeEnter':'homeBrowse')} className="room-admit"  onClick={() => navigate(show ? '/exhibitions/' + show.id : '/index')}>
             {show ? text('homeEnter') : text('homeBrowse')}<ArrowUpRight size={17}/>
           </button>
         </div>
@@ -112,7 +113,7 @@ function ContactSheet({ frames, index, select }: {
     <div className="contact-sheet" role="group" aria-label={text('homeSelection')}>
       <div className="contact-inner">
         <div className="contact-legend">
-          <span>{text('homeSelection')}</span>
+          <span data-edit="copy:homeSelection">{text('homeSelection')}</span>
           <span className="contact-position" aria-hidden="true">
             <b>{String(index + 1).padStart(2, '0')}</b> / {String(total).padStart(2, '0')}
           </span>
@@ -192,8 +193,8 @@ export function AlbumDirectory({ albums, navigate }: DirectoryProps) {
   return (
     <section className="shelf-section" aria-labelledby="albums-heading">
       <div className="shelf-heading">
-        <div><span className="section-script" lang="en">{text('albumsEnglish')}</span><h2 id="albums-heading">{text('albumsTitle')}</h2></div>
-        <button className="text-link" onClick={() => navigate('/albums')}>{text('albumsAll')} <ArrowUpRight size={16}/></button>
+        <div><span data-edit="copy:albumsEnglish" className="section-script" lang="en">{text('albumsEnglish')}</span><h2 data-edit="copy:albumsTitle" id="albums-heading">{text('albumsTitle')}</h2></div>
+        <button className="text-link" data-edit="copy:albumsAll" onClick={() => navigate('/albums')}>{text('albumsAll')} <ArrowUpRight size={16}/></button>
       </div>
       {active ? <div className="album-directory">
         <div className="directory-list" ref={directory} role="group" aria-label={text('albumPicker')}
@@ -207,10 +208,10 @@ export function AlbumDirectory({ albums, navigate }: DirectoryProps) {
               onPointerEnter={event => previewOnHover(event, album.id)} onPointerLeave={cancelHover}
               onFocus={() => setSelectedId(album.id)} onClick={() => setSelectedId(album.id)}>
               <span className="directory-titles">
-                <span className="directory-name">{album.title}</span>
-                {album.subtitle && <span className="directory-subtitle">{album.subtitle}</span>}
+                <span className="directory-name" data-edit={recordTextRef('albums',album.id,'title')}>{album.title}</span>
+                {album.subtitle && <span className="directory-subtitle" data-edit={recordTextRef('albums',album.id,'subtitle')}>{album.subtitle}</span>}
               </span>
-              <span className="directory-count">{album.count ?? 0} {text('homeCountUnit')}</span>
+              <span className="directory-count">{album.count ?? 0} <span data-edit="copy:homeCountUnit">{text('homeCountUnit')}</span></span>
             </button>
           ))}
         </div>
@@ -235,17 +236,17 @@ export function AlbumDirectory({ albums, navigate }: DirectoryProps) {
                     ? <img src={album.cover.image} alt={album.cover.alt || album.title}
                         loading="lazy" decoding="async" draggable={false}
                         style={{objectPosition: album.cover.focus_x + '% ' + album.cover.focus_y + '%'}}/>
-                    : <span className="folio-empty">{text('albumsNoCover')}</span>}
+                    : <span data-edit="copy:albumsNoCover" className="folio-empty">{text('albumsNoCover')}</span>}
                 </span>
               ))}
             </span>
           </span>
           <span className="folio-caption">
-            <span className="folio-note">{active.description}</span>
-            <span className="folio-open">{text('albumsEnter')} <ArrowUpRight size={16}/></span>
+            <span className="folio-note" data-edit={recordTextRef('albums',active.id,'description')}>{active.description}</span>
+            <span data-edit="copy:albumsEnter" className="folio-open">{text('albumsEnter')} <ArrowUpRight size={16}/></span>
           </span>
         </a>
-      </div> : <p className="muted">{text('homeEmptyAlbums')}</p>}
+      </div> : <p data-edit="copy:homeEmptyAlbums" className="muted">{text('homeEmptyAlbums')}</p>}
     </section>
   );
 }

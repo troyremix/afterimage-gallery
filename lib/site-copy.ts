@@ -64,6 +64,7 @@ export const copyFields = {
   albumYear: field("albums", "相册未填年份时", "VISUAL JOURNAL", 80, true),
   albumEmptyTitle: field("albums", "册内为空时的标题", "相册中还没有可展示的作品", 130),
   albumEmptyBody: field("albums", "册内为空时的说明", "私密作品不会在这里出现。", 240, true),
+  pairOpen: field("albums", "双图一起看按钮", "双图一起看", 40),
   showKicker: field("albums", "展览眉题", "AN {englishName} EXHIBITION", 100, true),
   showBack: field("albums", "展览返回按钮", "返回展览", 40),
   showEnd: field("albums", "展览结束语", "END OF CHAPTER", 100, true),

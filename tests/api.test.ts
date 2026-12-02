@@ -85,3 +85,76 @@ test('the demo headings, photo captions and album pages share the saved wording'
   assert.equal(custom('showKicker'),'AN QIAN EXHIBITION');
   assert.equal(mediumLabel(custom,'photography'),'静帧');
 });
+
+test('HEIC keeps the uploaded bytes, preview MIME and album privacy', async () => {
+  const {imageMime}=await import('../lib/image-format');
+  const bytes=readFileSync('tests/fixtures/color-swatches.heic');
+  const jpeg=readFileSync('public/demo/coast.jpg');
+  assert.equal(imageMime(bytes),'image/heic');
+  const fake=Buffer.from(bytes);
+  fake.write('avif',8);
+  assert.equal(imageMime(fake),null);
+  assert.equal(imageMime(bytes.subarray(0,14)),null);
+  function multipart(data:Uint8Array, type:string) {
+    const f=new FormData();
+    f.append('original',new Blob([new Uint8Array(data)],{type}),'mobile.heic');
+    for(const variant of ['display','thumb']) f.append(variant,new Blob([jpeg],{type:'image/jpeg'}),variant+'.jpg');
+    f.append('width','128'); f.append('height','96'); f.append('albumId',aid); return f;
+  }
+  assert.equal((await request('admin/works','POST',multipart(fake,'image/heic'))).res.status,400);
+  const inserted=await request('admin/works','POST',multipart(bytes,'application/octet-stream'));
+  assert.equal(inserted.res.status,201);
+  const wid=inserted.data.id;
+  const original=await request('media/'+wid+'/original?download=1');
+  assert.equal(original.res.headers.get('content-type'),'image/heic');
+  assert.deepEqual(Buffer.from(await original.res.arrayBuffer()),bytes);
+  assert.match(original.res.headers.get('content-disposition')!,/mobile.heic/);
+  const image=await request('media/'+wid+'/display?download=1');
+  assert.equal(image.res.headers.get('content-type'),'image/jpeg');
+  assert.match(image.res.headers.get('content-disposition')!,/\.jpg$/);
+  assert.deepEqual(Buffer.from(await image.res.arrayBuffer()),jpeg);
+  assert.equal((await request('media/'+wid+'/thumb?album='+aid,'GET',undefined,'')).res.status,404);
+  assert.equal((await request('admin/works','POST',multipart(bytes,'image/heic'))).res.status,409);
+  assert.equal(db.db.prepare('SELECT COUNT(*) AS n FROM album_works WHERE album_id=? AND work_id=?').get(aid,wid)!.n,1);
+});
+
+test('on-page text edits update only the chosen field and detect stale edits', async () => {
+  const work=(await request('admin/works')).data[0];
+  const edit=(kind:string,id:string,field:string,previous:string,value:string,auth=cookie)=>
+    request('admin/inline-text/'+kind+'/'+id,'PATCH',{field,previous,value},auth);
+  assert.equal((await edit('works',work.id,'title',work.title,'午后','')).res.status,401);
+  assert.equal((await edit('works',work.id,'title',work.title,'午后')).res.status,200);
+  assert.equal((await edit('works',work.id,'title',work.title,'另一个标题')).res.status,409);
+  assert.equal((await edit('works',work.id,'privacy','private','inherit')).res.status,400);
+  assert.equal((await edit('sessions',work.id,'title','','x')).res.status,400);
+  const actual=(await request('admin/works')).data[0];
+  assert.equal(actual.title,'午后'); assert.equal(actual.privacy,'private');
+  const album=(await request('admin/albums')).data.find((a:any)=>a.id===aid);
+  assert.equal((await edit('albums',aid,'subtitle',album.subtitle,'Late light')).res.status,200);
+  const same=(await request('admin/albums')).data.find((a:any)=>a.id===aid);
+  assert.equal(same.download,album.download);assert.deepEqual(same.works,album.works);
+  const {data:e}=await request('admin/exhibitions','POST',{title:'Clouds',published:true,blocks:[]});
+  assert.equal((await edit('exhibitions',e.id,'title','Clouds','云影')).res.status,200);
+  assert.equal((await request('catalog','GET',undefined,'')).data.exhibitions.find((x:any)=>x.id===e.id).title,'云影');
+});
+
+test('visitor rehearsal covers locks, expiry, accounts, cover fallback and download', async () => {
+  const {previewGate,previewAlbum}=await import('../lib/visitor-preview');
+  const users=[{id:'chosen',username:'one',role:'visitor',active:1},{id:'off',username:'two',role:'visitor',active:0}];
+  const model={mode:'public',download:'display',title:'画册',subtitle:'',description:'',category:'',year:'',cover_id:'hide',expiry:'',published:0,userIds:['chosen','off']};
+  assert.equal(previewGate(model,'anonymous',users,false),'draft');
+  assert.equal(previewGate(model,'anonymous',users,true),'album');
+  assert.equal(previewGate({...model,expiry:'2022-01-01'},'anonymous',users,true),'expired');
+  for(const mode of ['private','link','password','users']) assert.equal(previewGate({...model,mode},'anonymous',users,true),'denied');
+  assert.equal(previewGate({...model,mode:'link'},'linked',users,true),'album');
+  assert.equal(previewGate({...model,mode:'password'},'linked',users,true),'locked');
+  assert.equal(previewGate({...model,mode:'password'},'unlocked',users,true),'album');
+  assert.equal(previewGate({...model,mode:'users'},'account:chosen',users,true),'album');
+  assert.equal(previewGate({...model,mode:'users'},'account:off',users,true),'denied');
+  const example=(await request('admin/works')).data[0];
+  const chosen=[{...example,id:'hide',privacy:'private'},{...example,id:'archive',privacy:'inherit',archived:1},
+    {...example,id:'one',privacy:'inherit'},{...example,id:'two',privacy:'inherit'}];
+  const preview=previewAlbum(model,chosen);
+  assert.equal(preview.cover?.id,'one');
+  assert.deepEqual(preview.works?.map(w=>[w.id,w.download,w.original]),[['one','display',undefined],['two','display',undefined]]);
+});
