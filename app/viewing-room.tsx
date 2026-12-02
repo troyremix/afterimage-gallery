@@ -1,19 +1,18 @@
 'use client';
 
-import { useState } from 'react';
-import { ArrowUpRight, ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Maximize2 } from 'lucide-react';
 import type { Album, Exhibition, SiteSettings, Work } from '@/lib/model';
 
 type Props = {
   works: Work[];
-  albums: Album[];
   exhibitions: Exhibition[];
   settings: SiteSettings;
   navigate: (path: string) => void;
   onOpen: (works: Work[], index: number, source?: HTMLElement) => void;
 };
 
-export function ViewingRoom({ works, albums, exhibitions, settings, navigate, onOpen }: Props) {
+export function ViewingRoom({ works, exhibitions, settings, navigate, onOpen }: Props) {
   const show = exhibitions.find(exhibition => exhibition.featured && exhibition.works?.length)
     ?? exhibitions.find(exhibition => exhibition.works?.length);
   const frames = show?.works?.length ? show.works : works;
@@ -27,13 +26,12 @@ export function ViewingRoom({ works, albums, exhibitions, settings, navigate, on
   const work = frames[index];
   const title = show?.title || '作品选映';
   const total = frames.length;
-  const next = (step: number) => setSelected((index + step + total) % total);
   const counter = (n: number) => String(n).padStart(2, '0');
 
   return (
     <section className="viewing-room" aria-label="精选影像">
       <div className="room-stage">
-        <div className="room-print">
+        <div className="room-print" id="featured-print">
           {work ? (
             <button className="print-mat" aria-label={'放大作品：' + work.title}
               onClick={event => onOpen(frames, index, event.currentTarget)}>
@@ -58,41 +56,190 @@ export function ViewingRoom({ works, albums, exhibitions, settings, navigate, on
           </button>
         </div>
       </div>
-      <div className="room-console">
-        <div className="console-inner">
-          <span className="console-caption">影像选片</span>
-          {total > 1 ? <div className="console-tuner">
-            <button aria-label="上张选片" onClick={() => next(-1)}><ChevronLeft size={17}/></button>
-            <label className="tuning-scale">
-              <span className="scale-ticks" aria-hidden="true"/>
-              <input type="range" aria-label="切换展出作品" min="1" max={total} value={index + 1}
-                aria-valuetext={work.title} onChange={e => setSelected(Number(e.target.value) - 1)}/>
-            </label>
-            <button aria-label="下张选片" onClick={() => next(1)}><ChevronRight size={17}/></button>
-          </div> : <span className="console-rule" aria-hidden="true"/>}
-          <span className="console-count">{total} 张<span aria-hidden="true">　/　</span>{albums.length} 本相册</span>
-        </div>
-      </div>
+      {total > 0 && <ContactSheet frames={frames} index={index} select={setSelected}/>}
     </section>
   );
 }
 
-export function AlbumShelf({ albums, navigate }: Pick<Props, 'albums' | 'navigate'>) {
+// Scroll within the selector only, so changing a work never moves the exhibition page.
+function useSelectionRail(selection: number | string | undefined, count: number) {
+  const rail = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = rail.current;
+    if (!list || list.scrollWidth <= list.clientWidth) return;
+    const selected = list.querySelector<HTMLButtonElement>('button[aria-pressed=true]');
+    if (!selected) return;
+    const frame = selected.getBoundingClientRect();
+    const bounds = list.getBoundingClientRect();
+    if (frame.left < bounds.left) list.scrollLeft += frame.left - bounds.left;
+    else if (frame.right > bounds.right) list.scrollLeft += frame.right - bounds.right;
+  }, [selection, count]);
+  return rail;
+}
+
+function moveSelection(event: KeyboardEvent<HTMLDivElement>, index: number, total: number,
+  select: (index: number) => void, vertical = false) {
+  let key = event.key;
+  if (vertical && key === 'ArrowDown') key = 'ArrowRight';
+  if (vertical && key === 'ArrowUp') key = 'ArrowLeft';
+  let target: number;
+  switch (key) {
+    case 'ArrowLeft': target = (index - 1 + total) % total; break;
+    case 'ArrowRight': target = (index + 1) % total; break;
+    case 'Home': target = 0; break;
+    case 'End': target = total - 1; break;
+    default: return;
+  }
+  event.preventDefault();
+  select(target);
+  event.currentTarget.querySelectorAll('button')[target]?.focus({ preventScroll: true });
+}
+
+function ContactSheet({ frames, index, select }: {
+  frames: Work[];
+  index: number;
+  select: (index: number) => void;
+}) {
+  const total = frames.length;
+  const strip = useSelectionRail(index, total);
+
   return (
-    <section className="shelf-section">
+    <div className="contact-sheet" role="group" aria-label="影像选片">
+      <div className="contact-inner">
+        <div className="contact-legend">
+          <span>影像选片</span>
+          <span className="contact-position" aria-hidden="true">
+            <b>{String(index + 1).padStart(2, '0')}</b> / {String(total).padStart(2, '0')}
+          </span>
+        </div>
+        <div className="contact-rail" ref={strip} onKeyDown={event => moveSelection(event, index, total, select)}>
+          {frames.map((frame, i) => (
+            <button key={frame.id} type="button" className="contact-frame"
+              aria-controls="featured-print" aria-pressed={i === index} aria-label={'选看' + frame.title}
+              title={frame.title} tabIndex={i === index ? 0 : -1} onClick={() => select(i)}>
+              <span className="contact-window"><img src={frame.thumb} alt="" loading="lazy" decoding="async"
+                style={{objectPosition: frame.focus_x + '% ' + frame.focus_y + '%'}}/></span>
+              <span className="contact-number" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+            </button>
+          ))}
+        </div>
+        {total > 1 && <div className="contact-arrows">
+          <button type="button" aria-label="上张选片" onClick={() => select((index - 1 + total) % total)}><ArrowLeft size={17}/></button>
+          <button type="button" aria-label="下张选片" onClick={() => select((index + 1) % total)}><ArrowRight size={17}/></button>
+        </div>}
+      </div>
+    </div>
+  );
+}
+
+type DirectoryProps = { albums: Album[]; navigate: (path: string) => void };
+
+export function AlbumDirectory({ albums, navigate }: DirectoryProps) {
+  const entries = albums.slice(0, 4);
+  const [selectedId, setSelectedId] = useState<string>();
+  const active = entries.find(album => album.id === selectedId) ?? entries[0];
+  const directory = useSelectionRail(active?.id, entries.length);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
+
+  function cancelHover() {
+    if (hoverTimer.current !== null) clearTimeout(hoverTimer.current);
+    hoverTimer.current = null;
+  }
+  useEffect(() => cancelHover, []);
+
+  function previewOnHover(event: PointerEvent<HTMLButtonElement>, id: string) {
+    cancelHover();
+    if (event.pointerType === 'mouse' && id !== active.id) {
+      hoverTimer.current = setTimeout(() => setSelectedId(id), 160);
+    }
+  }
+
+  function tiltPrint(event: PointerEvent<HTMLSpanElement>) {
+    if (event.pointerType !== 'mouse') return;
+    const paper = event.currentTarget;
+    const bounds = paper.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) / bounds.width - 0.5;
+    const y = (event.clientY - bounds.top) / bounds.height - 0.5;
+    paper.style.setProperty('--turn-x', (-y * 5).toFixed(2) + 'deg');
+    paper.style.setProperty('--turn-y', (x * 6).toFixed(2) + 'deg');
+    paper.style.setProperty('--shadow-x', (-x * 12).toFixed(1) + 'px');
+  }
+  function levelPrint(event: PointerEvent<HTMLSpanElement>) {
+    const paper = event.currentTarget;
+    paper.style.removeProperty('--turn-x');
+    paper.style.removeProperty('--turn-y');
+    paper.style.removeProperty('--shadow-x');
+  }
+  function finishSwipe(event: PointerEvent<HTMLAnchorElement>) {
+    const start = touchStart.current;
+    touchStart.current = null;
+    if (!start || entries.length < 2) return;
+    const distance = event.clientX - start.x;
+    if (Math.abs(distance) < 42 || Math.abs(distance) < 1.4 * Math.abs(event.clientY - start.y)) return;
+    swiped.current = true;
+    const next = (entries.indexOf(active) + (distance < 0 ? 1 : -1) + entries.length) % entries.length;
+    setSelectedId(entries[next].id);
+  }
+
+  return (
+    <section className="shelf-section" aria-labelledby="albums-heading">
       <div className="shelf-heading">
-        <div><span className="section-script" lang="en">Albums</span><h2>相册</h2></div>
+        <div><span className="section-script" lang="en">Albums</span><h2 id="albums-heading">相册</h2></div>
         <button className="text-link" onClick={() => navigate('/albums')}>全部相册 <ArrowUpRight size={16}/></button>
       </div>
-      {albums.length ? <div className="album-shelf">{albums.slice(0,4).map(album => (
-        <button className="sleeve" key={album.id} onClick={() => navigate('/albums/' + album.id)}>
-          <div className="sleeve-cover">
-            {album.cover && <img src={album.cover.thumb} alt={album.cover.alt || album.title} loading="lazy"
-              style={{objectPosition:album.cover.focus_x + '% ' + album.cover.focus_y + '%'}}/>}
-          </div>
-          <div className="sleeve-label"><h3>{album.title}</h3><span>{album.count ?? 0} 张</span></div>
-        </button>
-      ))}</div> : <p className="muted">公开的相册将在这里展出。</p>}
+      {active ? <div className="album-directory">
+        <div className="directory-list" ref={directory} role="group" aria-label="选择相册封面"
+          onKeyDown={event => {
+            cancelHover();
+            moveSelection(event, entries.indexOf(active), entries.length, i => setSelectedId(entries[i].id), true);
+          }}>
+          {entries.map(album => (
+            <button key={album.id} type="button" className="directory-entry"
+              aria-pressed={album.id === active.id} tabIndex={album.id === active.id ? 0 : -1} aria-controls="album-preview"
+              onPointerEnter={event => previewOnHover(event, album.id)} onPointerLeave={cancelHover}
+              onFocus={() => setSelectedId(album.id)} onClick={() => setSelectedId(album.id)}>
+              <span className="directory-titles">
+                <span className="directory-name">{album.title}</span>
+                {album.subtitle && <span className="directory-subtitle">{album.subtitle}</span>}
+              </span>
+              <span className="directory-count">{album.count ?? 0} 张</span>
+            </button>
+          ))}
+        </div>
+        <a className="folio-link" id="album-preview" onPointerEnter={cancelHover} href={'/albums/' + active.id} aria-label={'进入相册：' + active.title}
+          onPointerDown={event => {
+            swiped.current = false;
+            touchStart.current = event.pointerType === 'touch' ? { x: event.clientX, y: event.clientY } : null;
+          }}
+          onPointerUp={finishSwipe} onPointerCancel={() => { touchStart.current = null; }}
+          onClick={event => {
+            if (swiped.current && event.detail !== 0) { event.preventDefault(); swiped.current = false; return; }
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            navigate('/albums/' + active.id);
+          }}>
+          <span className="folio-stage" onPointerMove={tiltPrint} onPointerLeave={levelPrint}>
+            <span className="folio-print">
+              {entries.map(album => (
+                <span key={album.id} className="folio-image" data-visible={album.id === active.id}
+                  aria-hidden={album.id !== active.id}>
+                  {album.cover
+                    ? <img src={album.cover.image} alt={album.cover.alt || album.title}
+                        loading="lazy" decoding="async" draggable={false}
+                        style={{objectPosition: album.cover.focus_x + '% ' + album.cover.focus_y + '%'}}/>
+                    : <span className="folio-empty">暂无封面</span>}
+                </span>
+              ))}
+            </span>
+          </span>
+          <span className="folio-caption">
+            <span className="folio-note">{active.description}</span>
+            <span className="folio-open">进入相册 <ArrowUpRight size={16}/></span>
+          </span>
+        </a>
+      </div> : <p className="muted">公开的相册将在这里展出。</p>}
     </section>
   );
 }

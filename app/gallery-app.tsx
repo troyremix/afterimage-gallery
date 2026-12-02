@@ -6,7 +6,7 @@ import {defaults,mediaTypes,type Work,type Album,type Exhibition,type SiteSettin
 import {demoAlbums,demoWorks,demoExhibitions} from '@/lib/demo';
 import {api,send,Field,Loading,Empty,Modal} from './ui';
 import Admin from './studio';
-import { ViewingRoom, AlbumShelf } from './viewing-room';
+import { ViewingRoom, AlbumDirectory } from './viewing-room';
 type User={id:string;username:string;role:string};
 export default function GalleryApp(){
  const [path,setPath]=useState('/');const [settings,setSettings]=useState<SiteSettings>(defaults);const [catalog,setCatalog]=useState<{works:Work[];albums:Album[];exhibitions:Exhibition[]}>({works:[],albums:[],exhibitions:[]});const [session,setSession]=useState<{user:User|null;needsSetup:boolean;canSetup:boolean}>({user:null,needsSetup:false,canSetup:false});const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [toast,setToast]=useState('');const [lightbox,setLightbox]=useState<{works:Work[];index:number}|null>(null);const [menu,setMenu]=useState(false);
@@ -27,8 +27,8 @@ export default function GalleryApp(){
 }
 function Home({works,albums,exhibitions,settings,navigate,onOpen}:any) {
  return <main>
-   <ViewingRoom works={works} albums={albums} exhibitions={exhibitions} settings={settings} navigate={navigate} onOpen={onOpen}/>
-   <AlbumShelf albums={albums} navigate={navigate}/>
+   <ViewingRoom works={works} exhibitions={exhibitions} settings={settings} navigate={navigate} onOpen={onOpen}/>
+   <AlbumDirectory albums={albums} navigate={navigate}/>
    <section className="selected-section">
      <div className="shelf-heading"><div><span className="section-script" lang="en">Photographs</span><h2>作品选集</h2></div>
        <button className="text-link" onClick={()=>navigate('/index')}>作品索引 <ArrowUpRight size={16}/></button>
