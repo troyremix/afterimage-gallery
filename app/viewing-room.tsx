@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Maximize2 } from 'lucide-react';
+import { useSiteText } from './copy-context';
 import type { Album, Exhibition, SiteSettings, Work } from '@/lib/model';
 
 type Props = {
@@ -13,6 +14,7 @@ type Props = {
 };
 
 export function ViewingRoom({ works, exhibitions, settings, navigate, onOpen }: Props) {
+  const text = useSiteText();
   const show = exhibitions.find(exhibition => exhibition.featured && exhibition.works?.length)
     ?? exhibitions.find(exhibition => exhibition.works?.length);
   const frames = show?.works?.length ? show.works : works;
@@ -24,22 +26,24 @@ export function ViewingRoom({ works, exhibitions, settings, navigate, onOpen }: 
   }
   const index = Math.min(selected, Math.max(frames.length - 1, 0));
   const work = frames[index];
-  const title = show?.title || '作品选映';
+  const title = show?.title || text('homeFallbackTitle');
+  const kicker = text(show ? 'homeCurrent' : 'homeFeatured');
+  const description = settings.tagline || show?.description;
   const total = frames.length;
   const counter = (n: number) => String(n).padStart(2, '0');
 
   return (
-    <section className="viewing-room" aria-label="精选影像">
+    <section className="viewing-room" aria-label={text('homeRegion')}>
       <div className="room-stage">
         <div className="room-print" id="featured-print">
           {work ? (
-            <button className="print-mat" aria-label={'放大作品：' + work.title}
+            <button className="print-mat" aria-label={text('homeZoom', {title:work.title})}
               onClick={event => onOpen(frames, index, event.currentTarget)}>
               <img key={work.id} className="mounted-print" src={work.image} alt={work.alt || work.title}
                 fetchPriority="high" style={{ objectPosition: work.focus_x + '% ' + work.focus_y + '%' }} />
               <span className="print-magnify" aria-hidden="true"><Maximize2 size={16}/></span>
             </button>
-          ) : <div className="print-mat vacant-print"><span>暂未展出</span></div>}
+          ) : <div className="print-mat vacant-print"><span>{text('homeEmpty')}</span></div>}
           {work && (
             <div className="print-label" aria-live="polite">
               <span>{work.title}</span><span>{counter(index + 1)} / {counter(total)}</span>
@@ -47,12 +51,12 @@ export function ViewingRoom({ works, exhibitions, settings, navigate, onOpen }: 
           )}
         </div>
         <div className="room-bill">
-          <span className="room-kicker"><i aria-hidden="true"/>{show ? '当期展览' : '精选作品'}</span>
+          {kicker && <span className="room-kicker"><i aria-hidden="true"/>{kicker}</span>}
           <h1>{title}</h1>
           {show?.subtitle && <p className="room-subtitle" lang="en">{show.subtitle}</p>}
-          <p className="room-description">{settings.tagline || show?.description}</p>
+          {description && <p className="room-description">{description}</p>}
           <button className="room-admit" onClick={() => navigate(show ? '/exhibitions/' + show.id : '/index')}>
-            {show ? '进入展览' : '浏览作品'}<ArrowUpRight size={17}/>
+            {show ? text('homeEnter') : text('homeBrowse')}<ArrowUpRight size={17}/>
           </button>
         </div>
       </div>
@@ -100,14 +104,15 @@ function ContactSheet({ frames, index, select }: {
   index: number;
   select: (index: number) => void;
 }) {
+  const text = useSiteText();
   const total = frames.length;
   const strip = useSelectionRail(index, total);
 
   return (
-    <div className="contact-sheet" role="group" aria-label="影像选片">
+    <div className="contact-sheet" role="group" aria-label={text('homeSelection')}>
       <div className="contact-inner">
         <div className="contact-legend">
-          <span>影像选片</span>
+          <span>{text('homeSelection')}</span>
           <span className="contact-position" aria-hidden="true">
             <b>{String(index + 1).padStart(2, '0')}</b> / {String(total).padStart(2, '0')}
           </span>
@@ -115,7 +120,7 @@ function ContactSheet({ frames, index, select }: {
         <div className="contact-rail" ref={strip} onKeyDown={event => moveSelection(event, index, total, select)}>
           {frames.map((frame, i) => (
             <button key={frame.id} type="button" className="contact-frame"
-              aria-controls="featured-print" aria-pressed={i === index} aria-label={'选看' + frame.title}
+              aria-controls="featured-print" aria-pressed={i === index} aria-label={text('homePick', {title:frame.title})}
               title={frame.title} tabIndex={i === index ? 0 : -1} onClick={() => select(i)}>
               <span className="contact-window"><img src={frame.thumb} alt="" loading="lazy" decoding="async"
                 style={{objectPosition: frame.focus_x + '% ' + frame.focus_y + '%'}}/></span>
@@ -124,8 +129,8 @@ function ContactSheet({ frames, index, select }: {
           ))}
         </div>
         {total > 1 && <div className="contact-arrows">
-          <button type="button" aria-label="上张选片" onClick={() => select((index - 1 + total) % total)}><ArrowLeft size={17}/></button>
-          <button type="button" aria-label="下张选片" onClick={() => select((index + 1) % total)}><ArrowRight size={17}/></button>
+          <button type="button" aria-label={text('homePrev')} onClick={() => select((index - 1 + total) % total)}><ArrowLeft size={17}/></button>
+          <button type="button" aria-label={text('homeNext')} onClick={() => select((index + 1) % total)}><ArrowRight size={17}/></button>
         </div>}
       </div>
     </div>
@@ -135,6 +140,7 @@ function ContactSheet({ frames, index, select }: {
 type DirectoryProps = { albums: Album[]; navigate: (path: string) => void };
 
 export function AlbumDirectory({ albums, navigate }: DirectoryProps) {
+  const text = useSiteText();
   const entries = albums.slice(0, 4);
   const [selectedId, setSelectedId] = useState<string>();
   const active = entries.find(album => album.id === selectedId) ?? entries[0];
@@ -186,11 +192,11 @@ export function AlbumDirectory({ albums, navigate }: DirectoryProps) {
   return (
     <section className="shelf-section" aria-labelledby="albums-heading">
       <div className="shelf-heading">
-        <div><span className="section-script" lang="en">Albums</span><h2 id="albums-heading">相册</h2></div>
-        <button className="text-link" onClick={() => navigate('/albums')}>全部相册 <ArrowUpRight size={16}/></button>
+        <div><span className="section-script" lang="en">{text('albumsEnglish')}</span><h2 id="albums-heading">{text('albumsTitle')}</h2></div>
+        <button className="text-link" onClick={() => navigate('/albums')}>{text('albumsAll')} <ArrowUpRight size={16}/></button>
       </div>
       {active ? <div className="album-directory">
-        <div className="directory-list" ref={directory} role="group" aria-label="选择相册封面"
+        <div className="directory-list" ref={directory} role="group" aria-label={text('albumPicker')}
           onKeyDown={event => {
             cancelHover();
             moveSelection(event, entries.indexOf(active), entries.length, i => setSelectedId(entries[i].id), true);
@@ -204,11 +210,11 @@ export function AlbumDirectory({ albums, navigate }: DirectoryProps) {
                 <span className="directory-name">{album.title}</span>
                 {album.subtitle && <span className="directory-subtitle">{album.subtitle}</span>}
               </span>
-              <span className="directory-count">{album.count ?? 0} 张</span>
+              <span className="directory-count">{album.count ?? 0} {text('homeCountUnit')}</span>
             </button>
           ))}
         </div>
-        <a className="folio-link" id="album-preview" onPointerEnter={cancelHover} href={'/albums/' + active.id} aria-label={'进入相册：' + active.title}
+        <a className="folio-link" id="album-preview" onPointerEnter={cancelHover} href={'/albums/' + active.id} aria-label={text('albumOpen', {title:active.title})}
           onPointerDown={event => {
             swiped.current = false;
             touchStart.current = event.pointerType === 'touch' ? { x: event.clientX, y: event.clientY } : null;
@@ -229,17 +235,17 @@ export function AlbumDirectory({ albums, navigate }: DirectoryProps) {
                     ? <img src={album.cover.image} alt={album.cover.alt || album.title}
                         loading="lazy" decoding="async" draggable={false}
                         style={{objectPosition: album.cover.focus_x + '% ' + album.cover.focus_y + '%'}}/>
-                    : <span className="folio-empty">暂无封面</span>}
+                    : <span className="folio-empty">{text('albumsNoCover')}</span>}
                 </span>
               ))}
             </span>
           </span>
           <span className="folio-caption">
             <span className="folio-note">{active.description}</span>
-            <span className="folio-open">进入相册 <ArrowUpRight size={16}/></span>
+            <span className="folio-open">{text('albumsEnter')} <ArrowUpRight size={16}/></span>
           </span>
         </a>
-      </div> : <p className="muted">公开的相册将在这里展出。</p>}
+      </div> : <p className="muted">{text('homeEmptyAlbums')}</p>}
     </section>
   );
 }

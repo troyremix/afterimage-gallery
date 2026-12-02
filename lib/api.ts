@@ -1,5 +1,6 @@
 import { checkOrigin, cookies, digest, HttpError, passwordHash, randomToken, requireString, sessionCookie, validPassword, validSetupCode, validUsername, verifyPassword } from './auth';
-import { defaults } from './model';
+import { defaults, type SiteSettings } from './model';
+import { copyFields, type CopyKey } from './site-copy';
 type Env={DB?:D1Database;BUCKET?:R2Bucket;GALLERY_SETUP_SHA256?:string};
 type Row=Record<string,any>;
 const now=()=>Date.now(); const id=()=>crypto.randomUUID();
@@ -39,7 +40,45 @@ export async function workAccess(db:D1Database,work:Row|null,user:Row|null,req:R
 function publicWork(w:Row,context='',isAdmin=false){const q=context?`?${context}`:'';const base=`/api/media/${w.id}`;return {id:w.id,title:w.title,description:w.description,date:w.date,tags:parse(w.tags),location:w.location,medium:w.medium,alt:w.alt,privacy:w.privacy,width:w.width,height:w.height,focus_x:w.focus_x,focus_y:w.focus_y,thumb:base+'/thumb'+q,image:base+'/display'+q,...(isAdmin?{original:base+'/original',bytes:w.bytes,filename:w.filename,archived:w.archived,created_at:w.created_at,deleted_at:w.deleted_at}:{}),context};}
 function cleanAlbum(a:Row){const {password_hash,token_hash,...safe}=a;return {...safe,hasPassword:!!password_hash,hasLink:!!token_hash};}
 async function albumData(db:D1Database,a:Row,user:Row|null,req:Request,full=false){const isAdmin=user?.role==='admin';const context=new URLSearchParams({album:a.id});const token=new URL(req.url).searchParams.get('token');if(token)context.set('token',token);const list=await rows(db,`SELECT w.* FROM works w JOIN album_works aw ON aw.work_id=w.id WHERE aw.album_id=? AND w.deleted_at IS NULL ${isAdmin?'':"AND w.archived=0 AND w.privacy='inherit'"} ORDER BY aw.sort,w.created_at`,a.id);const works=list.map(w=>({...publicWork(w,context.toString(),isAdmin),download:a.download}));const cover=works.find(w=>w.id===a.cover_id)||works[0]||null;return {...cleanAlbum(a),...(!isAdmin?{cover_id:cover?.id||null}:{}),count:works.length,cover,...(full?{works}:{}),...(isAdmin?{userIds:(await rows(db,'SELECT user_id FROM album_users WHERE album_id=?',a.id)).map(x=>x.user_id)}:{})};}
-async function siteSettings(db:D1Database){const r=await first(db,"SELECT value FROM settings WHERE key='site'");return {...defaults,...(r?parse(r.value,{}):{})};}
+export async function siteSettings(db: D1Database): Promise<SiteSettings> {
+  const row = await first(db, "SELECT value FROM settings WHERE key='site'");
+  return { ...defaults, ...(row ? parse(row.value, {}) : {}) };
+}
+
+function settingsPatch(input: Record<string, unknown>) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new HttpError(400, '设置格式不正确');
+  const patch: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(input)) {
+    switch (key) {
+      case 'name': patch.name = requireString(value, '名称', 30, 1); break;
+      case 'englishName': patch.englishName = requireString(value, '英文名', 50, 1); break;
+      case 'tagline': patch.tagline = requireString(value, '简介', 200); break;
+      case 'bio': patch.bio = requireString(value, '个人介绍', 3000); break;
+      case 'contact': patch.contact = requireString(value ?? '', '联系邮箱', 120); break;
+      case 'instagram': case 'avatar': patch[key] = cleanUrl(value); break;
+      case 'theme': patch.theme = choose(value, ['light', 'dark'], '主题'); break;
+      case 'motion': case 'demo': patch[key] = !!value; break;
+      case 'copy': {
+        if (!value || typeof value !== 'object' || Array.isArray(value)) throw new HttpError(400, '文案格式不正确');
+        const changes: Record<string, string | null> = {};
+        for (const [field, text] of Object.entries(value)) {
+          if (!Object.hasOwn(copyFields, field)) throw new HttpError(400, '未找到这个文案字段');
+          const spec = copyFields[field as CopyKey];
+          if (text === null || text === spec.value) {
+            changes[field] = null;
+            continue;
+          }
+          const checked = requireString(text, spec.label, spec.max);
+          if (!spec.optional && !checked.trim()) throw new HttpError(400, spec.label + '需要填写');
+          changes[field] = checked.trim() ? checked : '';
+        }
+        patch.copy = changes;
+        break;
+      }
+    }
+  }
+  return patch;
+}
 async function publishedWorks(db:D1Database){return rows(db,"SELECT DISTINCT w.* FROM works w JOIN album_works aw ON aw.work_id=w.id JOIN albums a ON a.id=aw.album_id WHERE w.deleted_at IS NULL AND w.archived=0 AND w.privacy='inherit' AND a.mode='public' AND a.published=1 AND (a.expires_at IS NULL OR a.expires_at>?) ORDER BY w.created_at DESC",now());}
 async function exhibitionData(db:D1Database,e:Row,user:Row|null){const isAdmin=user?.role==='admin';const allowed=isAdmin?await rows(db,'SELECT * FROM works WHERE deleted_at IS NULL'):await publishedWorks(db);const blocks=parse(e.blocks);const ids=new Set(blocks.flatMap((b:any)=>b.workIds||[]));const works=allowed.filter(w=>ids.has(w.id)).map(w=>publicWork(w,'',isAdmin));return {...e,blocks:blocks.map((b:any)=>({...b,workIds:(b.workIds||[]).filter((wid:string)=>works.some(w=>w.id===wid))})),works,cover:works[0]||null};}
 export async function handleApi(req:Request,env:Env):Promise<Response>{
@@ -116,7 +155,11 @@ export async function handleApi(req:Request,env:Env):Promise<Response>{
  if(path[1]==='password'&&method==='POST'){const b=await body(req);const u=await first(db,'SELECT * FROM users WHERE id=?',user!.id);if(!verifyPassword(requireString(b.current,'当前密码',128,1),u!.password_hash))throw new HttpError(401,'当前密码不正确');const recovery=randomToken();await db.batch([db.prepare('UPDATE users SET password_hash=?,recovery_hash=? WHERE id=?').bind(passwordHash(validPassword(b.password)),digest(recovery),user!.id),db.prepare('DELETE FROM sessions WHERE user_id=?').bind(user!.id)]);return json({ok:true,recovery},200,{'Set-Cookie':await newSession(req,db,user!.id)});}
  if(path[1]==='settings'){
    if(method==='GET')return json(await siteSettings(db));
-   if(method==='PATCH'){const b=await body(req);const s={name:requireString(b.name,'名称',30,1),englishName:requireString(b.englishName,'英文名',50,1),tagline:requireString(b.tagline,'简介',200),bio:requireString(b.bio,'个人介绍',3000),contact:requireString(b.contact||'','联系邮箱',120),instagram:cleanUrl(b.instagram),avatar:cleanUrl(b.avatar),demo:!!b.demo,theme:choose(b.theme,['light','dark'],'主题'),motion:!!b.motion};await run(db,"INSERT INTO settings(key,value) VALUES('site',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",JSON.stringify(s));return json(s);}
+   if (method === 'PATCH') {
+     const patch = JSON.stringify(settingsPatch(await body(req)));
+     await run(db, "INSERT INTO settings(key,value) VALUES('site', json_patch('{}',?)) ON CONFLICT(key) DO UPDATE SET value=json_patch(settings.value,?)", patch, patch);
+     return json(await siteSettings(db));
+   }
  }
  if(path[1]==='users'){
    if(method==='GET')return json(await rows(db,'SELECT id,username,role,active,created_at FROM users ORDER BY created_at'));

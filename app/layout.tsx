@@ -1,5 +1,19 @@
 import type { Metadata } from 'next';
+import { env } from 'cloudflare:workers';
+import { siteSettings } from '@/lib/api';
+import { defaults } from '@/lib/model';
+import { makeCopyReader } from '@/lib/site-copy';
 import './globals.css';
 import './velvet.css';
-export const metadata:Metadata={title:'余像 AFTERIMAGE — 个人影像馆',description:'在现实与想象之间。摄影、艺术影像与私人的视觉收藏。',icons:{icon:'/favicon.svg'},robots:{index:false,follow:false}};
+export const dynamic = 'force-dynamic';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const db = (env as {DB?: D1Database}).DB;
+  const settings = db ? await siteSettings(db).catch(() => defaults) : defaults;
+  const text = makeCopyReader(settings.copy, settings);
+  return {
+    title: text('browserTitle'), description: text('browserDescription'),
+    icons: {icon:'/favicon.svg'}, robots: {index:false, follow:false},
+  };
+}
 export default function Layout({children}:{children:React.ReactNode}){return <html lang="zh-CN"><body>{children}</body></html>;}

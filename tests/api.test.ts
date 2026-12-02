@@ -33,3 +33,55 @@ test('content export excludes account credentials and share secrets',async()=>{c
 test('password recovery rotates recovery codes and invalidates old sessions',async()=>{const oldCookie=cookie;const r=await request('auth/recover','POST',{username:'owner',recovery,password:'recovered-password-456'},'');assert.equal(r.res.status,200);assert.notEqual(r.data.recovery,recovery);assert.equal((await request('session','GET',undefined,oldCookie)).data.user,null);assert.equal((await request('auth/recover','POST',{username:'owner',recovery,password:'other-password-123'},'')).res.status,401);const login=await request('auth/login','POST',{username:'owner',password:'recovered-password-456'},'');assert.equal(login.res.status,200);cookie=session(login)});
 test('permanent deletion removes objects and associations',async()=>{await request('admin/works/batch','PATCH',{ids:[wid],action:'trash'});assert.equal((await request('admin/works/'+wid,'DELETE',{})).res.status,400);assert.equal((await request('admin/works/'+wid,'DELETE',{confirm:'DELETE'})).res.status,200);assert.equal(bucket.data.size,0);assert.equal(db.db.prepare('SELECT count(*) n FROM album_works').get()!.n,0)});
 test('rate limits prevent repeated account guessing',async()=>{let last=0;for(let i=0;i<11;i++)last=(await request('auth/login','POST',{username:'nobody',password:'invalid'},'',{'cf-connecting-ip':'qa-limit'})).res.status;assert.equal(last,429)});
+
+test('owners can edit public copy and profiles without discarding unrelated settings', async () => {
+  const site = () => request('site', 'GET', undefined, '').then(reply => reply.data);
+  const write = (patch: object) => request('admin/settings', 'PATCH', patch);
+  const legacy = {name:'草木', bio:'旧站介绍', theme:'dark'};
+  db.db.prepare("INSERT OR REPLACE INTO settings(key,value) VALUES('site',?)").run(JSON.stringify(legacy));
+  assert.deepEqual((await site()).copy, {});
+
+  const [a, b] = await Promise.all([
+    write({copy: {navAbout:'作者手记', demoShowTitle:'暮色', aboutEyebrow:''}}),
+    write({bio:'第一段。\n第二段。', copy: {aboutHeadline:'黄昏以后\n还有光'}}),
+  ]);
+  assert.equal(a.res.status, 200);
+  assert.equal(b.res.status, 200);
+  const both = await site();
+  assert.equal(both.name, '草木');
+  assert.equal(both.theme, 'dark');
+  assert.equal(both.bio, '第一段。\n第二段。');
+  assert.deepEqual(both.copy,{navAbout:'作者手记',demoShowTitle:'暮色',aboutEyebrow:'',aboutHeadline:'黄昏以后\n还有光'});
+  assert.equal((await request('admin/settings','PATCH',{copy:{navAbout:'访客写入'}},'')).res.status,401);
+  assert.equal((await write({copy:{navAbout:'  '}})).res.status,400);
+  assert.equal((await write({copy:{demoShowTitle:'云'.repeat(101)}})).res.status,400);
+  assert.equal((await write({copy:{inventedField:'坏字段'}})).res.status,400);
+  assert.equal((await write({bio:'更新介绍',copy:{aboutHeadline:null}})).res.status,200);
+  const reset = await site();
+  assert.ok(!('aboutHeadline' in reset.copy));
+  assert.equal(reset.copy.aboutEyebrow,'');
+  assert.equal(reset.copy.navAbout,'作者手记');
+  assert.equal((await write({copy:{navAbout:'关于'}})).res.status,200);
+  assert.equal((await site()).copy.navAbout,undefined);
+});
+
+test('the demo headings, photo captions and album pages share the saved wording', async () => {
+  const {defaults} = await import('../lib/model');
+  const {makeCopyReader, mediumLabel} = await import('../lib/site-copy');
+  const {demoCatalog} = await import('../lib/demo');
+  const custom = makeCopyReader({
+    demoShowTitle:'傍晚', demoAlbum2Title:'一扇窗', demoWindowLightTitle:'晚风',
+    aboutEyebrow:'', mediumPhoto:'静帧', viewerFilm:'打开 {title}',
+  }, {...defaults, englishName:'QIAN'});
+  const catalog = demoCatalog(custom);
+  assert.equal(catalog.exhibitions[0].title,'傍晚');
+  assert.equal(catalog.albums[1].title,'一扇窗');
+  assert.equal(catalog.albums[1].cover?.title,'晚风');
+  assert.equal(catalog.exhibitions[0].works?.[0].title,'晚风');
+  assert.equal(catalog.works[6].title,'晚风');
+  assert.ok(catalog.works[6].credit && catalog.works[6].source);
+  assert.equal(custom('aboutEyebrow'),'');
+  assert.equal(custom('viewerFilm',{title:'晚风'}),'打开 晚风');
+  assert.equal(custom('showKicker'),'AN QIAN EXHIBITION');
+  assert.equal(mediumLabel(custom,'photography'),'静帧');
+});
