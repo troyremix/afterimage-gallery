@@ -365,3 +365,21 @@ input[type=range], .field input[type=range], .check-label input, .thumb-check in
   .brand-script { font-size:18px; }
   .contact-inner { gap:4px; padding-inline:4%; }
 }
+.account-album-address {
+  display: grid;
+  gap: 8px;
+}
+.account-album-address > input,
+.account-album-address > p {
+  margin: 0;
+}
+.account-album-address > button {
+  justify-self: start;
+}
+.account-album-address .copy-feedback {
+  color: var(--ink);
+  font-size: 12px;
+}
+.account-album-address .copy-feedback:empty {
+  display: none;
+}
