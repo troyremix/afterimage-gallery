@@ -5,6 +5,41 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handleApi } from '../lib/api';
 import { digest } from '../lib/auth';
+import { runInNewContext } from 'node:vm';
+import { lightStoragePrefix, lightingArea, restoreLighting } from '../lib/lighting';
+
+test('the first painted lamp matches navigation, even on an album login or after the exhibition upgrade', () => {
+  const galleryKey = lightStoragePrefix + 'gallery';
+  const studioKey = lightStoragePrefix + 'studio';
+  function paint(path: string, albumReturn: string | null, values: Record<string, string>, blocked = false) {
+    const dataset: Record<string, string> = {};
+    const storage = Object.assign(Object.create({
+      getItem: (key: string) => {
+        if (blocked) throw new Error('Storage disabled');
+        return values[key] ?? null;
+      },
+      setItem: (key: string, value: string) => { values[key] = value; },
+    }), values);
+    runInNewContext(restoreLighting, {document: {documentElement: {dataset}}, window: {sessionStorage: storage},
+      location: {pathname: path}, history: {state: {afterimageAlbum: albumReturn}}});
+    return dataset;
+  }
+  const values = {[galleryKey]: 'off', [studioKey]: 'on'};
+  for (const [path, album, area] of [
+    ['/albums', null, 'gallery'], ['/about', null, 'gallery'], ['/exhibitions/sample', null, 'gallery'],
+    ['/admin/settings', null, 'studio'], ['/setup', null, 'studio'], ['/login', null, 'studio'],
+    ['/login', '/albums/sample?key=sample', 'gallery'], ['/login', '/invalid', 'studio'],
+  ] as const) {
+    assert.equal(lightingArea(path, album), area);
+    assert.equal(paint(path, album, values).lights, values[lightStoragePrefix + area]);
+  }
+  const legacy = {'afterimage:exhibition:lights:show': 'off'} as Record<string, string>;
+  assert.equal(paint('/albums', null, legacy).lights, 'off');
+  assert.equal(legacy[galleryKey], 'off');
+  legacy[galleryKey] = 'on';
+  assert.equal(paint('/exhibitions/show', null, legacy).lights, 'on');
+  assert.equal(paint('/login', null, values, true).lights, 'on');
+});
 class DB { db=new DatabaseSync(':memory:');constructor(){this.db.exec('PRAGMA foreign_keys=ON');for(const file of readdirSync('drizzle').filter(f=>f.endsWith('.sql')))this.db.exec(readFileSync('drizzle/'+file,'utf8'));}prepare(sql:string){const db=this.db;const factory=(args:any[]=[])=>({bind:(...v:any[])=>factory(v),first:async()=>db.prepare(sql).get(...args)||null,all:async()=>({results:db.prepare(sql).all(...args)}),run:async()=>{const r=db.prepare(sql).run(...args);return {meta:{changes:r.changes},success:true}}});return factory();}async batch(stmts:any[]){this.db.exec('BEGIN');try{const result=[];for(const s of stmts)result.push(await s.run());this.db.exec('COMMIT');return result}catch(e){this.db.exec('ROLLBACK');throw e}}}
 class Bucket{data=new Map();async put(k:string,v:any){this.data.set(k,new Uint8Array(v));}async get(k:string){const b=this.data.get(k);return b?{body:b,size:b.length}:null}async delete(keys:string|string[]){for(const k of Array.isArray(keys)?keys:[keys])this.data.delete(k)}}
 const db=new DB(),bucket=new Bucket(),env={DB:db,BUCKET:bucket,GALLERY_SETUP_SHA256:createHash('sha256').update('test-owner-activation').digest('hex')} as any;let cookie='',aid='',wid='',recovery='',visitorCookie='',visitorId='';
