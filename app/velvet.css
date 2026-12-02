@@ -268,6 +268,21 @@ input[type=range], .field input[type=range], .check-label input, .thumb-check in
 .lightbox-prev,.lightbox-next,.exit-focus { background: var(--panel); color: var(--ink); }
 .filmstrip button.active { border-color: var(--accent); }
 .lightbox .icon-btn:hover { background: var(--soft); }
+.lightbox[open] { display:flex; flex-direction:column; }
+.lightbox-top,.lightbox-bottom,.filmstrip { flex-shrink:0; }
+.lightbox-main { flex:1; min-height:0; height:auto; }
+.lightbox-bottom>div:first-child { min-width:0; }
+.lightbox-bottom h3 { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.lightbox-tools { flex-shrink:0; }
+.exit-focus { min-height:44px; bottom:max(25px,calc(env(safe-area-inset-bottom) + 12px)); }
+.lightbox-top { padding-top:env(safe-area-inset-top); height:calc(65px + env(safe-area-inset-top)); }
+.lightbox-top>.eyebrow { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-inline:12px; }
+.filmstrip { justify-content:flex-start; overscroll-behavior-x:contain; padding-bottom:max(15px,env(safe-area-inset-bottom)); }
+.filmstrip button { flex:none; }
+.filmstrip button:first-child { margin-left:auto; }
+.filmstrip button:last-child { margin-right:auto; }
+.about-maintenance { display:flex; flex-wrap:wrap; gap:4px 22px; margin-top:24px; padding-top:16px; border-top:1px solid var(--line); }
+.about-maintenance .text-link { min-height:44px; }
 .exhibition-preview:not(.theme-dark) { background: var(--paper); color: var(--ink); }
 
 .login-art { display: grid; place-items: center; background: var(--velvet); min-height: 680px; }
@@ -573,6 +588,16 @@ input[type=range], .field input[type=range], .check-label input, .thumb-check in
 }
 
 @media (max-width: 760px) {
+  .lightbox-main { height:auto; }
+  .lightbox-top { padding-inline:12px; height:calc(62px + env(safe-area-inset-top)); }
+  .lightbox .icon-btn { min-width:44px; min-height:44px; }
+  .lightbox-prev,.lightbox-next { width:44px; height:44px; padding:9px; }
+  .lightbox-bottom { height:auto; min-height:104px; padding:8px 12px; display:grid; grid-template-columns:minmax(0,1fr); gap:4px; }
+  .lightbox-bottom h3 { max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; margin-bottom:3px; }
+  .lightbox-tools { width:100%; justify-content:center; gap:2px; }
+  .lightbox-tools>.icon-btn { min-width:44px; padding:8px; }
+  .filmstrip { height:calc(65px + env(safe-area-inset-bottom)); padding-inline:12px; }
+  .filmstrip button { width:44px; min-width:44px; height:44px; }
   .site-header { gap: 8px; }
   .site-header .wordmark > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .header-actions { gap: 5px; }

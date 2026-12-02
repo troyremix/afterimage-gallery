@@ -229,13 +229,33 @@ export async function handleApi(req:Request,env:Env):Promise<Response>{
      const b=await body(req);const existing=method==='PATCH'?await first(db,'SELECT * FROM albums WHERE id=?',path[2]):null;if(method==='PATCH'&&!existing)throw new HttpError(404,'相册不存在');const aid=existing?.id||id();const mode=choose(b.mode||'private',['public','private','link','password','users'],'访问方式');
      const password=b.password?passwordHash(validPassword(b.password)):existing?.password_hash||null;if(mode==='password'&&!password)throw new HttpError(400,'请先设置至少 10 位的相册密码');
      const expires=b.expires_at?integer(b.expires_at,now(),now()+10*365*86400000):null;
-     if(Array.isArray(b.workIds)){if(b.workIds.length>1000||new Set(b.workIds).size!==b.workIds.length)throw new HttpError(400,'相册作品数量或重复记录无效');for(const wid of b.workIds)if(!await first(db,'SELECT id FROM works WHERE id=? AND deleted_at IS NULL',wid))throw new HttpError(400,'所选作品已删除，请刷新后重试');}
+     let workIds: string[] | undefined, userIds: string[] | undefined;
+     if (b.workIds !== undefined) {
+       if (!Array.isArray(b.workIds) || b.workIds.length > 1000) throw new HttpError(400,'相册作品数量无效');
+       const selectedIds: string[] = b.workIds.map((wid: unknown) => requireString(wid,'作品编号',80,1));
+       if (new Set(selectedIds).size !== selectedIds.length) throw new HttpError(400,'相册作品不能重复');
+       const found = await rows(db,'SELECT id FROM works WHERE deleted_at IS NULL AND id IN (SELECT value FROM json_each(?))',JSON.stringify(selectedIds));
+       if (found.length !== selectedIds.length) throw new HttpError(400,'所选作品已删除，请刷新后重试');
+       workIds = selectedIds;
+     }
+     if (b.userIds !== undefined) {
+       if (!Array.isArray(b.userIds) || b.userIds.length > 100) throw new HttpError(400,'账户数量无效');
+       userIds = [...new Set<string>(b.userIds.map((uid: unknown) => requireString(uid,'账户编号',80,1)))];
+     }
      const vals=[requireString(b.title,'相册名',100,1),requireString(b.subtitle||'','英文标题',100),requireString(b.description||'','相册介绍',3000),requireString(b.category||'','系列',60),requireString(b.year||'','年份',20),b.cover_id||null,mode,password,expires,choose(b.download||'none',['none','display','original'],'下载方式'),b.published?1:0,integer(b.sort??0,0,9999999999999)];
-     if(existing)await run(db,'UPDATE albums SET title=?,subtitle=?,description=?,category=?,year=?,cover_id=?,mode=?,password_hash=?,expires_at=?,download=?,published=?,sort=? WHERE id=?',...vals,aid);
-     else await run(db,'INSERT INTO albums(title,subtitle,description,category,year,cover_id,mode,password_hash,expires_at,download,published,sort,id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',...vals,aid,now());
-     if(Array.isArray(b.userIds)){if(b.userIds.length>100)throw new HttpError(400,'账户数过多');const cmds=[db.prepare('DELETE FROM album_users WHERE album_id=?').bind(aid)];for(const uid of b.userIds){if(await first(db,'SELECT id FROM users WHERE id=?',uid))cmds.push(db.prepare('INSERT OR IGNORE INTO album_users(album_id,user_id) VALUES(?,?)').bind(aid,uid));}await db.batch(cmds);}
-     if(Array.isArray(b.workIds)){if(b.workIds.length>1000)throw new HttpError(400,'相册作品数过多');const cmds=[db.prepare('DELETE FROM album_works WHERE album_id=?').bind(aid)];for(let i=0;i<b.workIds.length;i++)cmds.push(db.prepare('INSERT OR IGNORE INTO album_works(album_id,work_id,sort) VALUES(?,?,?)').bind(aid,b.workIds[i],i));await db.batch(cmds);}
-     if(b.password||existing?.mode!==mode)await run(db,'DELETE FROM album_grants WHERE album_id=?',aid);return json({id:aid});
+     // D1 batch is transactional: publishing, cover, membership and order either all save or all roll back.
+     // json_each also keeps a thousand-photo album within the per-request query/binding limits.
+     const commands = [existing
+       ? db.prepare('UPDATE albums SET title=?,subtitle=?,description=?,category=?,year=?,cover_id=?,mode=?,password_hash=?,expires_at=?,download=?,published=?,sort=? WHERE id=?').bind(...vals,aid)
+       : db.prepare('INSERT INTO albums(title,subtitle,description,category,year,cover_id,mode,password_hash,expires_at,download,published,sort,id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(...vals,aid,now())];
+     if (userIds) commands.push(
+       db.prepare('DELETE FROM album_users WHERE album_id=?').bind(aid),
+       db.prepare('INSERT INTO album_users(album_id,user_id) SELECT ?,id FROM users WHERE id IN (SELECT value FROM json_each(?))').bind(aid,JSON.stringify(userIds)));
+     if (workIds) commands.push(
+       db.prepare('DELETE FROM album_works WHERE album_id=?').bind(aid),
+       db.prepare('INSERT INTO album_works(album_id,work_id,sort) SELECT ?,value,CAST(key AS INTEGER) FROM json_each(?)').bind(aid,JSON.stringify(workIds)));
+     if (b.password || existing?.mode !== mode) commands.push(db.prepare('DELETE FROM album_grants WHERE album_id=?').bind(aid));
+     await db.batch(commands);return json({id:aid});
    }
    if(path[2]&&method==='DELETE'){await run(db,'DELETE FROM albums WHERE id=?',path[2]);return json({ok:true});}
  }

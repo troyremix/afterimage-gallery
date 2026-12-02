@@ -12,7 +12,7 @@
     "start": "node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js dev --config dist/server/wrangler.json --local --persist-to .wrangler/state --ip 127.0.0.1 --inspector-port 0",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate",
-    "test": "esbuild tests/api.test.ts --bundle --platform=node --format=esm --outfile=.sites-runtime/api-test.mjs && node --test .sites-runtime/api-test.mjs && esbuild tests/runtime-worker.ts --bundle --platform=node --format=esm --outfile=.sites-runtime/runtime-worker.mjs && node tests/runtime-smoke.mjs"
+    "test": "esbuild tests/api.test.ts --bundle --platform=node --format=esm --outfile=.sites-runtime/api-test.mjs && node --test .sites-runtime/api-test.mjs && esbuild tests/studio-flows.test.ts --bundle --platform=node --format=esm --outfile=.sites-runtime/studio-flows-test.mjs && node --test .sites-runtime/studio-flows-test.mjs && esbuild tests/runtime-worker.ts --bundle --platform=node --format=esm --outfile=.sites-runtime/runtime-worker.mjs && node tests/runtime-smoke.mjs && node tests/heic-decode.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

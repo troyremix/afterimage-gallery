@@ -193,3 +193,68 @@ test('visitor rehearsal covers locks, expiry, accounts, cover fallback and downl
   assert.equal(preview.cover?.id,'one');
   assert.deepEqual(preview.works?.map(w=>[w.id,w.download,w.original]),[['one','display',undefined],['two','display',undefined]]);
 });
+
+test('album validation and storage failures leave publication, cover, accounts and order unchanged', async () => {
+  const original = (await request('admin/albums')).data.find((a:any)=>a.id===aid);
+  const originalIds = original.works.map((w:any)=>w.id);
+  const before = db.db.prepare('SELECT * FROM albums WHERE id=?').get(aid);
+  const invalid = {title:'Must not publish',mode:'public',published:true,workIds:originalIds,userIds:Array(101).fill(visitorId)};
+  assert.equal((await request('admin/albums/'+aid,'PATCH',invalid)).res.status,400);
+  assert.deepEqual(db.db.prepare('SELECT * FROM albums WHERE id=?').get(aid),before);
+  const albumCount = db.db.prepare('SELECT count(*) n FROM albums').get()!.n;
+  assert.equal((await request('admin/albums','POST',invalid)).res.status,400);
+  assert.equal(db.db.prepare('SELECT count(*) n FROM albums').get()!.n,albumCount);
+  assert.equal((await request('admin/albums/'+aid,'PATCH',{...invalid,userIds:[],workIds:[{}]})).res.status,400);
+  assert.deepEqual(db.db.prepare('SELECT * FROM albums WHERE id=?').get(aid),before);
+
+  db.db.exec("CREATE TRIGGER qa_album_save_failure BEFORE INSERT ON album_works BEGIN SELECT RAISE(ABORT,'simulated storage failure'); END");
+  try {
+    assert.equal((await request('admin/albums/'+aid,'PATCH',{
+      title:'Must roll back',mode:'public',published:true,cover_id:originalIds[0],workIds:originalIds,userIds:[visitorId],
+    })).res.status,500);
+    assert.deepEqual(db.db.prepare('SELECT * FROM albums WHERE id=?').get(aid),before);
+    const after = (await request('admin/albums')).data.find((a:any)=>a.id===aid);
+    assert.deepEqual(after.works.map((w:any)=>w.id),originalIds);
+    assert.deepEqual(after.userIds,original.userIds);
+  } finally { db.db.exec('DROP TRIGGER qa_album_save_failure'); }
+});
+
+test('a 600-photo album saves its order in a bounded query count and exposes only allowed photos', async () => {
+  const local = new DB();
+  local.db.prepare('INSERT INTO users(id,username,password_hash,role,active,created_at) VALUES(?,?,?,?,?,?)').run('owner','bulk_owner','unused','admin',1,Date.now());
+  local.db.prepare('INSERT INTO sessions(hash,user_id,expires_at) VALUES(?,?,?)').run(digest('bulk-session'),'owner',Date.now()+60000);
+  const insert = local.db.prepare('INSERT INTO works(id,title,original_key,display_key,thumb_key,mime,filename,checksum,width,height,bytes,created_at,privacy,archived) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+  for (let i=0;i<600;i++) insert.run('bulk-'+i,'Photo '+i,'original-'+i,'display-'+i,'thumb-'+i,'image/jpeg','photo.jpg','checksum-'+i,128,96,100,i,i===599?'private':'inherit',i===598?1:0);
+  let queries=0;
+  const prepare=local.prepare.bind(local);
+  local.prepare=(sql:string)=>{queries++;return prepare(sql)};
+  const call=async(path:string,method='GET',data?:object,authorized=true)=>{
+    const response=await handleApi(new Request('https://gallery.test/api/'+path,{
+      method,headers:{origin:'https://gallery.test',...(authorized?{cookie:'ai_session=bulk-session'}:{}),'content-type':'application/json'},
+      ...(data?{body:JSON.stringify(data)}:{}),
+    }),{DB:local as any,BUCKET:new Bucket() as any});
+    return {response,data:await response.json() as any};
+  };
+  const order=Array.from({length:600},(_,i)=>'bulk-'+(599-i));
+  const saved=await call('admin/albums','POST',{title:'Large album',mode:'public',published:true,cover_id:'bulk-599',workIds:order});
+  assert.equal(saved.response.status,200);
+  assert.ok(queries<12,'save should not issue one query per photo; got '+queries);
+  const publicAlbum=(await call('albums/'+saved.data.id,'GET',undefined,false)).data;
+  assert.equal(publicAlbum.count,598);
+  assert.equal(publicAlbum.cover_id,'bulk-597');
+  assert.equal(publicAlbum.cover.id,'bulk-597');
+  assert.deepEqual(publicAlbum.works.map((w:any)=>w.id),order.slice(2));
+  const catalog=(await call('catalog','GET',undefined,false)).data;
+  assert.equal(catalog.albums[0].count,598);
+  assert.equal(catalog.works.length,598);
+  assert.ok(!JSON.stringify(catalog).includes('bulk-599'));
+  assert.equal((await call('media/bulk-599/thumb?album='+saved.data.id,'GET',undefined,false)).response.status,404);
+  assert.equal((await call('media/bulk-598/display?album='+saved.data.id,'GET',undefined,false)).response.status,404);
+  assert.equal(local.db.prepare("SELECT privacy FROM works WHERE id='bulk-599'").get()!.privacy,'private');
+  const rearranged=[...order].reverse();
+  queries=0;
+  assert.equal((await call('admin/albums/'+saved.data.id,'PATCH',{title:'Large album',mode:'public',published:true,workIds:rearranged})).response.status,200);
+  assert.ok(queries<12);
+  assert.deepEqual((await call('albums/'+saved.data.id,'GET',undefined,false)).data.works.map((w:any)=>w.id),rearranged.slice(0,598));
+  local.db.close();
+});
