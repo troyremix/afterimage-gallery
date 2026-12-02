@@ -26,7 +26,7 @@
 .site-shell :is(.photobook,.book-exhibition) .book-title-page { scroll-margin-top: 100px; }
 .footer-imprint>span { font-family: var(--display); font-weight: 400; letter-spacing: .12em; }
 .footer-imprint>em { font-weight: 400; letter-spacing: -.035em; }
-@media (max-width: 760px) {
+@media (max-width: 1024px) {
   .site-header { height: auto; min-height: 72px; padding-block: 10px; }
   .site-header .wordmark { flex: 1 1 auto; }
   .site-header .wordmark>.mark-chinese {
@@ -36,17 +36,24 @@
   .site-header .wordmark>.brand-script { display: none; }
   .site-header .header-actions { gap: 4px; }
   .site-header .studio-link { min-height: 44px; padding-inline: 7px; font-size: 11px; }
-  .site-header .mobile-menu { width: 44px; height: 44px; flex: none; }
+  .site-header .mobile-menu { display: flex!important; width: 44px; height: 44px; flex: none; }
   .site-header .page-edit-toggle { width: 44px; min-height: 44px; padding: 0; flex: none; }
   .site-header .page-edit-toggle>span { display: none; }
   .site-header .site-lamp { gap: 4px; max-width: 6.5em; }
-  .main-nav { top: 100%; padding: 22px 6% 18px; gap: 7px; flex-wrap: wrap; }
-  .main-nav a { min-height: 44px; display: grid; place-items: center; }
+  .main-nav {
+    display: none; position: absolute; left: 0; right: 0; top: 100%; z-index: 10;
+    background: var(--panel); border-bottom: 1px solid var(--line);
+    padding: 22px 6% 18px; gap: 7px; flex-wrap: wrap;
+  }
+  .main-nav.open { display: flex; }
+  .main-nav a { flex: 1; text-align: center; font-size: 12px; min-height: 44px; display: grid; place-items: center; }
   .main-nav .menu-signature {
     display: block; width: 100%; padding-top: 15px; margin-top: 5px;
     border-top: 1px solid var(--line); color: var(--muted);
     font: italic 19px/1.4 Georgia,serif; letter-spacing: -.025em;
   }
+}
+@media (max-width: 760px) {
   .site-shell :is(.eyebrow,.room-kicker) { font-size: 10px; letter-spacing: .12em; }
   .site-shell :is(.work-caption h3,.book-plate-label h2) { font-size: 12px; }
   .site-shell .book-plate-label div>span,.site-shell .book-plate-number { font-size: 10px; }

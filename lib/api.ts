@@ -82,7 +82,17 @@ function settingsPatch(input: Record<string, unknown>) {
   return patch;
 }
 async function publishedWorks(db:D1Database){return rows(db,"SELECT DISTINCT w.* FROM works w JOIN album_works aw ON aw.work_id=w.id JOIN albums a ON a.id=aw.album_id WHERE w.deleted_at IS NULL AND w.archived=0 AND w.privacy='inherit' AND a.mode='public' AND a.published=1 AND (a.expires_at IS NULL OR a.expires_at>?) ORDER BY w.created_at DESC",now());}
-async function exhibitionData(db:D1Database,e:Row,user:Row|null){const isAdmin=user?.role==='admin';const allowed=isAdmin?await rows(db,'SELECT * FROM works WHERE deleted_at IS NULL'):await publishedWorks(db);const blocks=parse(e.blocks);const ids=new Set(blocks.flatMap((b:any)=>b.workIds||[]));const works=allowed.filter(w=>ids.has(w.id)).map(w=>publicWork(w,'',isAdmin));return {...e,blocks:blocks.map((b:any)=>({...b,workIds:(b.workIds||[]).filter((wid:string)=>works.some(w=>w.id===wid))})),works,cover:works[0]||null};}
+async function exhibitionData(db:D1Database,e:Row,user:Row|null){
+  const isAdmin=user?.role==='admin';
+  const allowed=isAdmin?await rows(db,'SELECT * FROM works WHERE deleted_at IS NULL'):await publishedWorks(db);
+  const byId=new Map(allowed.map(work=>[work.id,work]));
+  const blocks=parse(e.blocks).map((block:Row)=>({...block,workIds:block.layout==='text'?[]:
+    (block.workIds||[]).filter((wid:string)=>byId.has(wid))}));
+  // Homepage selection and lightbox navigation follow the curator's first occurrence.
+  const ids=[...new Set<string>(blocks.flatMap((block:Row)=>block.workIds))];
+  const works=ids.map(wid=>publicWork(byId.get(wid)!,'',isAdmin));
+  return {...e,blocks,works,cover:works[0]||null};
+}
 export async function handleApi(req:Request,env:Env):Promise<Response>{
  try{
  const db=env.DB;if(!db)throw new HttpError(503,'数据库尚未连接');checkOrigin(req);

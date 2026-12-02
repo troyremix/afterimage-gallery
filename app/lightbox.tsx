@@ -174,7 +174,11 @@ export function Lightbox({works,index,onIndex,onClose,visitorPreview=false,sourc
       <button className="lightbox-prev icon-btn" aria-label={text('viewerPrevious')} onClick={()=>move(-1)}><ChevronLeft size={26}/></button>
       <div ref={stage} className="lightbox-image print-stage" data-print-motion={motion?'full':'reduced'} data-print-zoomed={zoom!==1?'true':undefined}
         onPointerDown={beginDrag} onPointerMove={dragPrint} onPointerUp={finishDrag}
-        onPointerCancel={()=>cancelGesture()} onLostPointerCapture={()=>{if(gesture.current) cancelGesture()}}>
+        onPointerCancel={()=>cancelGesture()} onLostPointerCapture={event=>{
+          // Touch begins with implicit capture on the image. Its normal transfer
+          // to this stage bubbles a lost-capture event without ending the drag.
+          if(event.target===event.currentTarget&&gesture.current?.id===event.pointerId) cancelGesture();
+        }}>
         {works.length>1&&<>
           <img className="print-neighbor print-neighbor-previous" src={works[(index-1+works.length)%works.length].image} alt="" aria-hidden="true" draggable={false} decoding="async"/>
           <img className="print-neighbor print-neighbor-next" src={works[(index+1)%works.length].image} alt="" aria-hidden="true" draggable={false} decoding="async"/>

@@ -258,3 +258,57 @@ test('a 600-photo album saves its order in a bounded query count and exposes onl
   assert.deepEqual((await call('albums/'+saved.data.id,'GET',undefined,false)).data.works.map((w:any)=>w.id),rearranged.slice(0,598));
   local.db.close();
 });
+
+test('public exhibitions follow authored blocks for homepage, cover and lightbox without exposing hidden works', async () => {
+  const local = new DB();
+  try {
+    local.db.prepare('INSERT INTO users(id,username,password_hash,role,active,created_at) VALUES(?,?,?,?,?,?)')
+      .run('owner','show_owner','unused','admin',1,Date.now());
+    local.db.prepare('INSERT INTO sessions(hash,user_id,expires_at) VALUES(?,?,?)')
+      .run(digest('show-session'),'owner',Date.now()+60000);
+    const insert = local.db.prepare('INSERT INTO works(id,title,original_key,display_key,thumb_key,mime,filename,checksum,width,height,bytes,created_at,privacy,archived,deleted_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+    for (const [id,created,privacy,archived,deleted] of [
+      ['a',300,'inherit',0,null], ['b',200,'inherit',0,null], ['c',100,'inherit',0,null],
+      ['hidden-private',400,'private',0,null], ['hidden-archived',500,'inherit',1,null],
+      ['hidden-deleted',600,'inherit',0,1], ['hidden-unlisted',700,'inherit',0,null],
+      ['text-only',800,'inherit',0,null],
+    ] as const) insert.run(id,id,'original-'+id,'display-'+id,'thumb-'+id,'image/jpeg',id+'.jpg','checksum-'+id,120,180,100,created,privacy,archived,deleted);
+    local.db.prepare('INSERT INTO albums(id,title,mode,published,created_at) VALUES(?,?,?,?,?)')
+      .run('public-show-source','Public works','public',1,Date.now());
+    const join = local.db.prepare('INSERT INTO album_works(album_id,work_id,sort) VALUES(?,?,?)');
+    ['a','b','c','hidden-private','hidden-archived','hidden-deleted','text-only'].forEach((id,index)=>join.run('public-show-source',id,index));
+    const call = async(path:string,method='GET',data?:object,authorized=false) => {
+      const response = await handleApi(new Request('https://gallery.test/api/'+path,{
+        method, headers:{origin:'https://gallery.test','content-type':'application/json',...(authorized?{cookie:'ai_session=show-session'}:{})},
+        ...(data?{body:JSON.stringify(data)}:{}),
+      }),{DB:local as any,BUCKET:new Bucket() as any});
+      return {response,data:await response.json() as any};
+    };
+    const block = (id:string,layout:string,workIds:string[]) => ({id,layout,workIds,text:''});
+    const created = await call('admin/exhibitions','POST',{
+      title:'Authored order',published:true,featured:true,blocks:[
+        block('first','single',['b']), block('private','single',['hidden-private']),
+        block('pair','pair',['a','hidden-archived']), block('words','text',['text-only']),
+        block('last','full',['c']), block('repeat','single',['b']),
+        block('unlisted','single',['hidden-unlisted']), block('deleted','single',['hidden-deleted']),
+      ],
+    },true);
+    assert.equal(created.response.status,200);
+    for (const authorized of [false,true]) {
+      const result = await call('catalog','GET',undefined,authorized);
+      assert.equal(result.response.status,200);
+      // The index has library order; the homepage and exhibition share authored order.
+      assert.deepEqual(result.data.works.map((work:any)=>work.id),['text-only','a','b','c']);
+      const exhibition = result.data.exhibitions.find((show:any)=>show.id===created.data.id);
+      assert.equal(exhibition.featured,1);
+      assert.deepEqual(exhibition.works.map((work:any)=>work.id),['b','a','c']);
+      assert.equal(exhibition.cover.id,'b');
+      assert.deepEqual(exhibition.blocks.map((entry:any)=>entry.workIds),[['b'],[],['a'],[],['c'],['b'],[],[]]);
+      assert.ok(!JSON.stringify(exhibition).includes('hidden-'));
+      assert.ok(!JSON.stringify(exhibition).includes('text-only'));
+    }
+    for (const id of ['hidden-private','hidden-archived','hidden-deleted','hidden-unlisted']) {
+      assert.equal((await call('media/'+id+'/display')).response.status,404);
+    }
+  } finally { local.db.close(); }
+});
