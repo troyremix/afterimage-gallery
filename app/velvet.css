@@ -438,6 +438,118 @@ input[type=range], .field input[type=range], .check-label input, .thumb-check in
 .site-header .modal { text-align:left; font-family:var(--sans, sans-serif); color:var(--ink); font-weight:400; }
 .pair-launch { grid-column:1/-1; justify-self:start; align-items:center; gap:7px; }
 .exhibition-block figcaption b { font-weight:inherit; }
+
+.site-shell:has(.exhibition) {
+  --lamp-fade: 420ms cubic-bezier(.22,.68,.28,1);
+  background-color: var(--paper);
+  color: var(--ink);
+}
+:is(.site-shell,.exhibition):has(.exhibition-lamp[aria-checked="false"]) {
+  --paper: #2c1a1f;
+  --panel: #352228;
+  --ink: #e6d0bc;
+  --muted: #c1a499;
+  --accent: #e1ac8b;
+  --soft: #412b30;
+  --line: #61454a;
+  color-scheme: dark;
+}
+.site-shell:has(.exhibition),
+.site-shell:has(.exhibition) :is(.site-header,.wordmark,.main-nav,.main-nav a,.studio-link,.exhibition,.exhibition-heading h2,.exhibition-heading p,.exhibition-line,.exhibition-block figcaption,.exhibition-end>.eyebrow,.lamp-caption small) {
+  transition: background-color var(--lamp-fade), color var(--lamp-fade), border-color var(--lamp-fade);
+}
+.exhibition { background-color: var(--paper); color: var(--ink); }
+.exhibition > .back { float: left; min-height: 48px; max-width: 38%; margin-bottom: 0; }
+.exhibition-heading { clear: both; }
+.exhibition-lamp {
+  position: sticky;
+  top: max(12px,env(safe-area-inset-top));
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  width: fit-content;
+  max-width: 46%;
+  margin: 0 8% 0 auto;
+  padding: 5px 7px 5px 10px;
+  border-radius: 3px;
+  background-color: var(--paper);
+  color: var(--ink);
+  transition: background-color var(--lamp-fade), color var(--lamp-fade);
+}
+.exhibition-lamp:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.lamp-caption { display: grid; gap: 2px; min-width: 0; text-align: end; line-height: 1.25; overflow-wrap: anywhere; }
+.lamp-caption > span { font-size: 12px; letter-spacing: .06em; }
+.lamp-caption small { font-size: 11px; color: var(--muted); }
+.lamp-plate {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 28px;
+  border: 1px solid #806341;
+  border-radius: 3px;
+  background: repeating-linear-gradient(0deg,transparent 0 2px,#75593612 2px 3px),
+    linear-gradient(116deg,#c9ae82,#b49768 74%,#bca075);
+  box-shadow: inset 0 1px #f2ddaf99, 0 1px 2px #2c1a1f38;
+}
+.lamp-plate::before,.lamp-plate::after {
+  content: '';
+  position: absolute;
+  width: 2px;
+  height: 4px;
+  border-radius: 1px;
+  background: #80684b;
+  box-shadow: 1px 0 #e7cca380;
+  transform: rotate(28deg);
+}
+.lamp-plate::before { left: 4px; }
+.lamp-plate::after { right: 4px; }
+.lamp-slot {
+  position: relative;
+  width: 24px;
+  height: 10px;
+  border-radius: 5px;
+  background: #59402e;
+  box-shadow: inset 0 1px 2px #34251a, 0 1px #ead4a7;
+}
+.lamp-lever {
+  position: absolute;
+  top: -3px;
+  left: 1px;
+  width: 10px;
+  height: 16px;
+  border: 1px solid #876a47;
+  border-radius: 3px;
+  background: linear-gradient(90deg,#ae8c60,#ead4aa 27%,#d6b98c 74%,#b3956d);
+  box-shadow: 1px 2px 2px #2a1c1355;
+  transform: translateX(12px) rotate(4deg);
+  transition: transform 180ms ease-out;
+}
+.exhibition-lamp[aria-checked="false"] .lamp-lever { transform: rotate(-4deg); }
+.site-shell:has(.exhibition) .site-footer {
+  position: relative;
+  isolation: isolate;
+  transition: border-color var(--lamp-fade);
+}
+.site-shell:has(.exhibition) .site-footer::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #24171b;
+  opacity: 0;
+  transition: opacity var(--lamp-fade);
+}
+.site-shell:has(.exhibition-lamp[aria-checked="false"]) .site-footer { border-color: var(--line); }
+.site-shell:has(.exhibition-lamp[aria-checked="false"]) .site-footer::before { opacity: 1; }
+@media (max-width: 760px) {
+  .exhibition-lamp { margin-right: 5%; }
+  .exhibition > .back { margin-left: 5%; }
+}
+
 .paired-prints { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(10px,2vw,24px); align-items:center; }
 .paired-prints figure { margin:0; min-width:0; }
 .paired-prints button { display:block; width:100%; cursor:zoom-in; background:transparent; }
