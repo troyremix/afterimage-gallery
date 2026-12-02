@@ -1,4 +1,16 @@
-# vinext-starter
+# 余像 AFTERIMAGE
+
+个人摄影与艺术作品网站，包含访客展厅、相册、作品索引和管理作品的工作室。[线上相册](https://afterimage-qian-gallery.vernalbarge4.chatgpt.site/albums) · [建设文档](docs/CONSTRUCTION.md) · [使用与维护](docs/OPERATIONS.md)
+
+## 许可
+
+本项目的原创软件代码采用 MIT 许可证，包括归档版本中的原创代码。[MIT 许可证全文](LICENSE)
+
+摄影和艺术作品按各自权利人的授权使用。`public/demo/` 中的 8 张示例照片采用 Unsplash License。[逐张署名与来源](public/demo/asset-report.md) · [Unsplash 许可条款](https://unsplash.com/license)
+
+第三方组件沿用各自的许可证和版权声明。[HEIC 解码器](public/licenses/heic-to.txt) · [shadcn 样式](vendor/shadcn-tailwind-4.13.0.LICENSE.md) · [Sites 构建插件](scripts/vite/sites-vite-plugin.LICENSE)
+
+## 开发与运行
 
 A clean full-stack starter running on [vinext](https://github.com/cloudflare/vinext), with optional Cloudflare D1 and Drizzle support.
 
