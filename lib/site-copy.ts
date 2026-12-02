@@ -37,6 +37,7 @@ export const copyFields = {
   homeIndexLink: field("home", "作品栏目右侧按钮", "作品索引", 36),
   homeEmptyAlbums: field("home", "还没有公开相册时的提示", "公开的相册将在这里展出。", 240, true),
   homeCountUnit: field("home", "相册列表张数单位", "张", 20, true),
+  bookBackToStart: field("albums", "相册尾页返回按钮", "回到开篇", 36),
   // 导航与页脚
   navHome: field("nav", "首页导航", "展览", 30),
   navAlbums: field("nav", "相册导航", "相册", 30),

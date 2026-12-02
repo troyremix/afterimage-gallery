@@ -6,6 +6,10 @@ import { makeCopyReader } from '@/lib/site-copy';
 import { restoreLighting } from '@/lib/lighting';
 import './globals.css';
 import './velvet.css';
+import './photobook.css';
+import './gallery-type.css';
+import './gallery-light.css';
+import './print-motion.css';
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {

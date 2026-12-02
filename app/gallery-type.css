@@ -1,0 +1,53 @@
+/* Public gallery typography. Studio forms retain their working scale. */
+.site-header .wordmark { gap: 14px; align-items: baseline; }
+.site-header .mark-chinese {
+  font-family: var(--display); font-size: 30px; font-weight: 500;
+  line-height: 1.25; letter-spacing: .09em; padding: 0; border: 0;
+}
+.site-header .brand-script {
+  font-family: Georgia, serif; font-size: 20px; font-weight: 400;
+  letter-spacing: -.035em; line-height: 1.2;
+}
+.main-nav .menu-signature { display: none; }
+.site-shell :is(.page-heading h1,.book-title-page h1,.book-colophon h2,.exhibition-heading h2) {
+  font-family: var(--display); font-weight: 400; letter-spacing: .035em;
+  line-height: 1.45; text-wrap: balance;
+}
+.site-shell :is(.eyebrow,.room-kicker,.book-plate-number,.work-number,.archive-count,.print-label,.folio-caption,.exhibition-line) {
+  font-variant-numeric: tabular-nums;
+}
+.site-shell :is(.eyebrow,.room-kicker) { font-size: 11px; letter-spacing: .14em; line-height: 1.7; }
+.site-shell :is(.work-caption h3,.book-plate-label h2) {
+  font-family: var(--sans); font-size: 13px; font-weight: 400;
+  letter-spacing: .025em; line-height: 1.65;
+}
+.site-shell :is(.work-caption div>span,.work-number) { font-size: 11px; line-height: 1.65; }
+.site-shell .page-heading>p { line-height: 1.9; }
+.site-shell :is(.photobook,.book-exhibition) .book-title-page { scroll-margin-top: 100px; }
+.footer-imprint>span { font-family: var(--display); font-weight: 400; letter-spacing: .12em; }
+.footer-imprint>em { font-weight: 400; letter-spacing: -.035em; }
+@media (max-width: 760px) {
+  .site-header { height: auto; min-height: 72px; padding-block: 10px; }
+  .site-header .wordmark { flex: 1 1 auto; }
+  .site-header .wordmark>.mark-chinese {
+    font-size: 26px; min-width: 2.2em; overflow: visible;
+    white-space: normal; overflow-wrap: anywhere; text-overflow: clip;
+  }
+  .site-header .wordmark>.brand-script { display: none; }
+  .site-header .header-actions { gap: 4px; }
+  .site-header .studio-link { min-height: 44px; padding-inline: 7px; font-size: 11px; }
+  .site-header .mobile-menu { width: 44px; height: 44px; flex: none; }
+  .site-header .page-edit-toggle { width: 44px; min-height: 44px; padding: 0; flex: none; }
+  .site-header .page-edit-toggle>span { display: none; }
+  .site-header .site-lamp { gap: 4px; max-width: 6.5em; }
+  .main-nav { top: 100%; padding: 22px 6% 18px; gap: 7px; flex-wrap: wrap; }
+  .main-nav a { min-height: 44px; display: grid; place-items: center; }
+  .main-nav .menu-signature {
+    display: block; width: 100%; padding-top: 15px; margin-top: 5px;
+    border-top: 1px solid var(--line); color: var(--muted);
+    font: italic 19px/1.4 Georgia,serif; letter-spacing: -.025em;
+  }
+  .site-shell :is(.eyebrow,.room-kicker) { font-size: 10px; letter-spacing: .12em; }
+  .site-shell :is(.work-caption h3,.book-plate-label h2) { font-size: 12px; }
+  .site-shell .book-plate-label div>span,.site-shell .book-plate-number { font-size: 10px; }
+}

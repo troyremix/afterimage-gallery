@@ -1,0 +1,64 @@
+/* The image remains a flat, ungraded print. Only this local surface can move. */
+.lightbox .print-stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+  overscroll-behavior: contain;
+}
+.lightbox .print-photo {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  cursor: grab;
+  transition: transform 220ms cubic-bezier(.22,.72,.28,1);
+  -webkit-user-drag: none;
+}
+.lightbox .print-neighbor {
+  pointer-events: none;
+  position: absolute;
+  z-index: 0;
+  left: 50%;
+  top: 50%;
+  width: var(--print-width, 0px);
+  height: var(--print-height, 0px);
+  max-width: none;
+  max-height: none;
+  transform: translate3d(-50%,-50%,0);
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+  -webkit-user-drag: none;
+}
+.lightbox .print-neighbor-previous { clip-path: inset(0 calc(100% - 8px) 0 0); }
+.lightbox .print-neighbor-next { clip-path: inset(0 0 0 calc(100% - 8px)); }
+.lightbox [data-print-direction=previous] .print-neighbor-previous,
+.lightbox [data-print-direction=next] .print-neighbor-next { opacity: var(--print-reveal, 0); }
+.lightbox [data-print-state=dragging] .print-photo {
+  cursor: grabbing;
+  transition: none;
+  will-change: transform;
+  box-shadow: 0 1px 2px #21141135, 0 7px 18px -11px #21141170;
+}
+.lightbox [data-print-state=dragging] .print-neighbor { transition: none; }
+.lightbox [data-print-state=settling] .print-photo { will-change: transform; }
+.lightbox .print-stage[data-print-zoomed=true] {
+  touch-action: auto;
+  overflow: auto;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+.lightbox [data-print-zoomed=true] .print-photo { cursor: zoom-out; transform-origin: top left; }
+.lightbox [data-print-zoomed=true] .print-neighbor { display: none; }
+
+:root[data-motion=reduced] .print-stage,
+.lightbox .print-stage[data-print-motion=reduced] {
+  --print-offset: 0px !important;
+  --print-reveal: 0 !important;
+}
+:root[data-motion=reduced] .print-photo,
+.lightbox [data-print-motion=reduced] .print-photo { transition: none; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  .lightbox .print-stage { --print-offset: 0px !important; --print-reveal: 0 !important; }
+  .lightbox .print-photo { transition: none; box-shadow: none; }
+}

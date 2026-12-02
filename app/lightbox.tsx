@@ -1,14 +1,15 @@
 'use client';
 
-import {useLayoutEffect,useEffect,useRef,useState} from 'react';
+import {useLayoutEffect,useRef,useState,useCallback} from 'react';
+import type {PointerEvent as ReactPointerEvent} from 'react';
 import {X,ChevronLeft,ChevronRight,Minus,Plus,Info,Eye,Download} from 'lucide-react';
 import type {Work} from '@/lib/model';
 import {mediumLabel} from '@/lib/site-copy';
 import {useSiteText} from './copy-context';
 import {SiteLamp} from './site-lighting';
 
-export function Lightbox({works,index,onIndex,onClose,visitorPreview=false,source}: {
-  works:Work[]; index:number; visitorPreview?:boolean; source?:HTMLElement;
+export function Lightbox({works,index,onIndex,onClose,visitorPreview=false,source,motion=true}: {
+  works:Work[]; index:number; visitorPreview?:boolean; source?:HTMLElement; motion?:boolean;
   onIndex:(index:number)=>void; onClose:()=>void;
 }) {
   const text=useSiteText();
@@ -18,8 +19,58 @@ export function Lightbox({works,index,onIndex,onClose,visitorPreview=false,sourc
   const exitFocus=useRef<HTMLButtonElement>(null);
   const wasMinimal=useRef(false);
   const [info,setInfo]=useState(false), [zoom,setZoom]=useState(1), [minimal,setMinimal]=useState(false);
-  const touch=useRef<{x:number;y:number}|null>(null);
+  const stage=useRef<HTMLDivElement>(null);
+  const photo=useRef<HTMLImageElement>(null);
+  const gesture=useRef<{id:number;x:number;y:number;width:number;locked:boolean;animate:boolean}|null>(null);
+  const dragFrame=useRef<number|null>(null);
+  const settleTimer=useRef<number|null>(null);
+  const dragValue=useRef({offset:0,reveal:0,direction:'next'});
+  const suppressDoubleClick=useRef(0);
   const w=works[index];
+
+  const resetPaper=useCallback((settle=false)=>{
+    if(dragFrame.current!==null) cancelAnimationFrame(dragFrame.current);
+    if(settleTimer.current!==null) window.clearTimeout(settleTimer.current);
+    dragFrame.current=null;
+    settleTimer.current=null;
+    const surface=stage.current;
+    if(!surface) return;
+    if(settle) surface.dataset.printState='settling';
+    else delete surface.dataset.printState;
+    surface.style.setProperty('--print-offset','0px');
+    surface.style.setProperty('--print-reveal','0');
+    if(settle) settleTimer.current=window.setTimeout(()=>{
+      delete surface.dataset.printState;
+      settleTimer.current=null;
+    },230);
+  },[]);
+
+  const cancelGesture=useCallback((settle=false)=>{
+    const active=gesture.current;
+    gesture.current=null;
+    resetPaper(settle);
+    if(active&&stage.current?.hasPointerCapture(active.id)) stage.current.releasePointerCapture(active.id);
+  },[resetPaper]);
+
+  const measurePrint=useCallback(()=>{
+    if(!stage.current||!photo.current) return;
+    stage.current.style.setProperty('--print-width',photo.current.offsetWidth+'px');
+    stage.current.style.setProperty('--print-height',photo.current.offsetHeight+'px');
+  },[]);
+
+  useLayoutEffect(()=>{
+    measurePrint();
+    const observer=new ResizeObserver(measurePrint);
+    if(stage.current) observer.observe(stage.current);
+    if(photo.current) observer.observe(photo.current);
+    return ()=>observer.disconnect();
+  },[measurePrint]);
+
+  useLayoutEffect(()=>{
+    cancelGesture();
+    if(zoom===1) stage.current?.scrollTo({left:0,top:0,behavior:'instant'});
+    return ()=>cancelGesture();
+  },[index,zoom,motion,cancelGesture]);
 
   useLayoutEffect(()=>{
     const dialog=ref.current;
@@ -42,7 +93,7 @@ export function Lightbox({works,index,onIndex,onClose,visitorPreview=false,sourc
     };
   },[]);
 
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     setZoom(1);
     const list=rail.current, active=list?.children[index];
     if(!list||!(active instanceof HTMLElement)) return;
@@ -57,7 +108,57 @@ export function Lightbox({works,index,onIndex,onClose,visitorPreview=false,sourc
     wasMinimal.current=minimal;
   },[minimal]);
 
-  const move=(direction:number)=>onIndex((index+direction+works.length)%works.length);
+  const move=(direction:number)=>{
+    cancelGesture();
+    onIndex((index+direction+works.length)%works.length);
+  };
+  const beginDrag=(event:ReactPointerEvent<HTMLDivElement>)=>{
+    // A second finger belongs to the browser's pinch/scroll gesture.
+    if(!event.isPrimary){cancelGesture();return;}
+    if(zoom!==1||works.length<2||(event.pointerType==='mouse'&&event.button!==0)) return;
+    if(gesture.current||settleTimer.current!==null) cancelGesture();
+    gesture.current={id:event.pointerId,x:event.clientX,y:event.clientY,
+      width:event.currentTarget.clientWidth,locked:false,
+      animate:motion&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches};
+  };
+  const dragPrint=(event:ReactPointerEvent<HTMLDivElement>)=>{
+    const active=gesture.current;
+    if(!active||active.id!==event.pointerId) return;
+    const dx=event.clientX-active.x, dy=event.clientY-active.y;
+    if(!active.locked){
+      if(Math.max(Math.abs(dx),Math.abs(dy))<10) return;
+      if(Math.abs(dy)>Math.abs(dx)*1.15){cancelGesture();return;}
+      if(Math.abs(dx)<Math.abs(dy)*1.25) return;
+      active.locked=true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    event.preventDefault();
+    if(!active.animate) return;
+    const limit=Math.min(78,active.width*.2);
+    dragValue.current={offset:limit*dx/(Math.abs(dx)+limit*1.5),
+      reveal:Math.min(1,Math.abs(dx)/48),direction:dx<0?'next':'previous'};
+    if(dragFrame.current!==null) return;
+    // Only the local paper moves; pointer frames never update the gallery state.
+    dragFrame.current=requestAnimationFrame(()=>{
+      dragFrame.current=null;
+      const surface=stage.current, value=dragValue.current;
+      if(!surface) return;
+      surface.dataset.printState='dragging';
+      surface.dataset.printDirection=value.direction;
+      surface.style.setProperty('--print-offset',value.offset+'px');
+      surface.style.setProperty('--print-reveal',String(value.reveal));
+    });
+  };
+  const finishDrag=(event:ReactPointerEvent<HTMLDivElement>)=>{
+    const active=gesture.current;
+    if(!active||active.id!==event.pointerId) return;
+    const dx=event.clientX-active.x, dy=event.clientY-active.y;
+    const threshold=Math.max(56,Math.min(108,active.width*.18));
+    if(active.locked) suppressDoubleClick.current=performance.now()+350;
+    if(active.locked&&Math.abs(dx)>threshold&&Math.abs(dx)>Math.abs(dy)*1.25) move(dx<0?1:-1);
+    else if(active.locked) cancelGesture(active.animate);
+    else gesture.current=null;
+  };
   return <dialog ref={ref} className={`lightbox ${minimal?'minimal':''}`} aria-label={text('viewerMark')}
     onCancel={event=>{event.preventDefault();onClose()}}
     onKeyDown={event=>{
@@ -71,14 +172,17 @@ export function Lightbox({works,index,onIndex,onClose,visitorPreview=false,sourc
     </div>
     <div className="lightbox-main">
       <button className="lightbox-prev icon-btn" aria-label={text('viewerPrevious')} onClick={()=>move(-1)}><ChevronLeft size={26}/></button>
-      <div className="lightbox-image" onTouchStart={event=>{
-        touch.current=event.touches.length===1?{x:event.touches[0].clientX,y:event.touches[0].clientY}:null;
-      }} onTouchCancel={()=>{touch.current=null}} onTouchEnd={event=>{
-        const start=touch.current; touch.current=null;
-        if(!start||zoom!==1) return;
-        const end=event.changedTouches[0], dx=end.clientX-start.x, dy=end.clientY-start.y;
-        if(Math.abs(dx)>60 && Math.abs(dx)>Math.abs(dy)) move(dx<0?1:-1);
-      }}><img src={w.image} alt={w.alt||w.title} style={{transform:`scale(${zoom})`,viewTransitionName:'active-art'}} onDoubleClick={()=>setZoom(zoom===1?2:1)}/></div>
+      <div ref={stage} className="lightbox-image print-stage" data-print-motion={motion?'full':'reduced'} data-print-zoomed={zoom!==1?'true':undefined}
+        onPointerDown={beginDrag} onPointerMove={dragPrint} onPointerUp={finishDrag}
+        onPointerCancel={()=>cancelGesture()} onLostPointerCapture={()=>{if(gesture.current) cancelGesture()}}>
+        {works.length>1&&<>
+          <img className="print-neighbor print-neighbor-previous" src={works[(index-1+works.length)%works.length].image} alt="" aria-hidden="true" draggable={false} decoding="async"/>
+          <img className="print-neighbor print-neighbor-next" src={works[(index+1)%works.length].image} alt="" aria-hidden="true" draggable={false} decoding="async"/>
+        </>}
+        <img ref={photo} className="print-photo" src={w.image} alt={w.alt||w.title} draggable={false} onLoad={measurePrint}
+          style={{transform:`translate3d(var(--print-offset, 0px),0,0) scale(${zoom})`,viewTransitionName:'active-art'}}
+          onDoubleClick={()=>{if(performance.now()>=suppressDoubleClick.current) setZoom(zoom===1?2:1)}}/>
+      </div>
       <button className="lightbox-next icon-btn" aria-label={text('viewerNext')} onClick={()=>move(1)}><ChevronRight size={26}/></button>
       {info&&<aside className="lightbox-info"><span data-edit="copy:viewerNotes" className="eyebrow">{text('viewerNotes')}</span><h2>{w.title}</h2><p>{w.description}</p><dl>
         {w.date&&<><dt data-edit="copy:viewerDate">{text('viewerDate')}</dt><dd>{w.date}</dd></>}

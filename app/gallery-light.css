@@ -1,0 +1,44 @@
+/* One high, left-hand source lights the room. Image pixels are never graded. */
+.site-shell :is(.page-content,.about-page,.exhibition) {
+  position: relative; isolation: isolate; background-image: none;
+}
+.site-shell :is(.page-content,.about-page,.exhibition)::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse 95% 650px at 8% 0%, #fffaf033, transparent 75%);
+  opacity: 1; transition: opacity var(--lamp-fade);
+}
+.viewing-room {
+  background: var(--fibers), radial-gradient(ellipse at 8% -13%, #b65f42 0%, transparent 54%),
+    linear-gradient(110deg,#95473b,#783332 43%,#60252b 75%,#582427);
+  box-shadow: inset 0 1px #efc4a03d, inset 0 -1px #3d1a17;
+}
+.viewing-room::before {
+  background: var(--fibers), radial-gradient(ellipse at 8% -13%, #614036, transparent 55%),
+    linear-gradient(110deg,#46282e,#301d23 60%,#2a191f);
+}
+:root[data-lights=off] .site-shell :is(.page-content,.about-page,.exhibition)::before { opacity: .12; }
+/* The mounting paper stays neutral in either lighting state. */
+.print-mat,:root[data-lights=off] .print-mat {
+  background-color: #e5e2da;
+  box-shadow: inset 1px 1px 3px #20171140, 1px 1px 0 #b88f6b,
+    3px 5px 5px #22121138, 9px 19px 29px #1e10153d;
+}
+.site-shell :is(.photobook,.book-exhibition) .book-print img {
+  background: #e5e2da; border: clamp(4px,.6vw,8px) solid #e5e2da;
+  box-shadow: 1px 2px 3px #261b1610, 4px 8px 15px #261b1612;
+}
+:root[data-lights=off] .site-shell :is(.photobook,.book-exhibition) .book-print img { box-shadow: 1px 2px 3px #120b0e30, 5px 10px 17px #120b0e26; }
+.lamp-plate {
+  background: repeating-linear-gradient(0deg,transparent 0 2px,#75593612 2px 3px),
+    linear-gradient(125deg,#cbb58f,#b49b73 65%,#a78c65);
+  box-shadow: inset 1px 1px #ead8b47a, 1px 2px 3px #2c1a1f32;
+}
+.lamp-lever {
+  background: linear-gradient(110deg,#d8c298,#d1b98d 40%,#b2956b 85%);
+  box-shadow: 2px 3px 3px #2a1c1345;
+}
+:root[data-lamp-fading] :is(.book-print img,.print-mat) {
+  transition: border-color var(--lamp-fade), box-shadow var(--lamp-fade);
+}
+:root[data-motion=reduced] { --lamp-fade: 0s; }
+@media(prefers-reduced-motion:reduce) { :root[data-lamp-fading] { --lamp-fade: 0s; } }

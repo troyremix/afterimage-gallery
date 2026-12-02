@@ -102,7 +102,7 @@ export function PageTextTools({ settings, page, reload, notify }: {
   const control={value:draft, maxLength:target?.max, required:target?.required, disabled:busy,
     onChange:(e:React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement>)=>setDraft(e.target.value)};
   return <>
-    <button type="button" className="page-edit-toggle" aria-pressed={editing} onClick={()=>setEditing(!editing)}>
+    <button type="button" className="page-edit-toggle" aria-label={editing?'退出编辑':'编辑此页'} title={editing?'退出编辑':'编辑此页'} aria-pressed={editing} onClick={()=>setEditing(!editing)}>
       {editing?<X size={15}/>:<Pencil size={15}/>}<span>{editing?'退出编辑':'编辑此页'}</span>
     </button>
     {editing && !target && <div className="page-edit-hint" role="status">点选虚线文字即可编辑。 <a href="/admin/copy">全部文案 ↗</a></div>}
