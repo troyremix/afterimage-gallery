@@ -1,5 +1,7 @@
 'use client';
 
+import type { DuplicateCheck } from '@/lib/model';
+
 /** Bound a stalled upload so the remaining files can continue. */
 export function uploadWork(form: FormData, onProgress: (progress: number) => void, signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
@@ -8,7 +10,8 @@ export function uploadWork(form: FormData, onProgress: (progress: number) => voi
     const abort = () => xhr.abort();
     const finish = (error?: Error) => {
       signal.removeEventListener('abort', abort);
-      error ? reject(error) : resolve();
+      if (error) reject(error);
+      else resolve();
     };
     xhr.open('POST', '/api/admin/works');
     xhr.timeout = 120_000;
@@ -16,13 +19,13 @@ export function uploadWork(form: FormData, onProgress: (progress: number) => voi
       if (event.lengthComputable) onProgress(Math.round(event.loaded / event.total * 100));
     };
     xhr.onload = () => {
-      let result: any;
+      let result: Partial<DuplicateCheck> & { error?: string };
       try { result = JSON.parse(xhr.responseText); }
       catch { finish(new Error('上传响应异常，可以单独重试')); return; }
       if (xhr.status >= 200 && xhr.status < 300) finish();
-      else finish(new Error(result.duplicate
+      else finish(new Error(result?.duplicate && result.work
         ? `已存在：${result.work.title}${result.work.deleted_at ? '（回收站）' : ''}`
-        : result.error || '上传失败，可以单独重试'));
+        : result?.error || '上传失败，可以单独重试'));
     };
     xhr.onerror = () => finish(new Error('网络中断，可以单独重试'));
     xhr.ontimeout = () => finish(new Error('上传超时，可以单独重试；其余文件会继续上传'));

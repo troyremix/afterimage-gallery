@@ -1,2 +1,3 @@
 import { handleApi } from '../lib/api';
-export default {fetch(request:Request,env:any){return handleApi(request,env)}};
+const worker = { fetch: handleApi };
+export default worker;

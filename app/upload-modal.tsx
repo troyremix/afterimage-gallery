@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Images, Loader2, RotateCcw, Upload, X } from 'lucide-react';
-import type { Album } from '@/lib/model';
+import type { Album, DuplicateCheck } from '@/lib/model';
 import { api, Field, formatBytes, Modal } from './ui';
 import { derivatives } from './upload-images';
 import { uploadWork } from './upload-request';
@@ -43,8 +43,8 @@ export function UploadModal({ albums, onClose, onDone, notify }: Props) {
           const duplicateRequest = new AbortController();
           request.current = duplicateRequest;
           const timer = setTimeout(() => duplicateRequest.abort(), 20_000);
-          let duplicate: any;
-          try { duplicate = await api('admin/check-duplicate?checksum=' + hash, { signal: duplicateRequest.signal }); }
+          let duplicate: DuplicateCheck;
+          try { duplicate = await api<DuplicateCheck>('admin/check-duplicate?checksum=' + hash, { signal: duplicateRequest.signal }); }
           catch (error) {
             if (duplicateRequest.signal.aborted && !cancel.current) throw new Error('检查重复文件超时，可以单独重试');
             throw error;

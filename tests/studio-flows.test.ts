@@ -16,9 +16,9 @@ test('album drag ordering keeps every work once and ignores self or external dro
 
 test('stalled uploads reject and release their cancellation listener; later uploads still succeed', async () => {
   const original = globalThis.XMLHttpRequest;
-  const requests: any[] = [];
+  const requests: FakeRequest[] = [];
   class FakeRequest {
-    upload: any = {};
+    upload: { onprogress?: (event: ProgressEvent) => void } = {};
     timeout = 0;
     status = 200;
     responseText = '{}';
@@ -30,17 +30,17 @@ test('stalled uploads reject and release their cancellation listener; later uplo
     send() { requests.push(this); }
     abort() { this.abortCount++; this.onabort?.(); }
   }
-  globalThis.XMLHttpRequest = FakeRequest as any;
+  globalThis.XMLHttpRequest = FakeRequest as unknown as typeof XMLHttpRequest;
   try {
     const firstController = new AbortController();
     const stalled = uploadWork(new FormData(), () => {}, firstController.signal);
     assert.equal(requests[0].timeout, 120_000);
-    requests[0].ontimeout();
+    requests[0].ontimeout!();
     await assert.rejects(stalled, /上传超时/);
     firstController.abort();
     assert.equal(requests[0].abortCount, 0);
     const next = uploadWork(new FormData(), () => {}, new AbortController().signal);
-    requests[1].onload();
+    requests[1].onload!();
     await next;
     const stoppedController = new AbortController();
     const stopped = uploadWork(new FormData(), () => {}, stoppedController.signal);

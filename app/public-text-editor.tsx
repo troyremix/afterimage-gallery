@@ -80,7 +80,7 @@ function useTextDraft({ settings, onRefresh, notify }: EditorProps) {
     if (!dirty || busy) return;
     setBusy(true);
     try {
-      const current: SiteSettings = await send('admin/settings', 'PATCH', patch);
+      const current = await send<SiteSettings>('admin/settings', 'PATCH', patch);
       setSaved(current);
       setForm(current);
       setStatus('已保存');

@@ -5,7 +5,7 @@ import { Check, Pencil, X } from 'lucide-react';
 import { copyFields, copyGroups, type CopyKey } from '@/lib/site-copy';
 import { catalogField } from '@/lib/editor-fields';
 import { type SiteSettings } from '@/lib/model';
-import { Field, Modal, send } from './ui';
+import { Field, GalleryLink, Modal, send, type Navigate } from './ui';
 
 const identity = {
   name: {label:'中文站名',max:30,scope:'全站标识、个人介绍和页脚共用。'},
@@ -44,15 +44,14 @@ function targetFor(node: HTMLElement, settings:SiteSettings): Target | undefined
   }
 }
 
-export function PageTextTools({ settings, page, reload, notify }: {
-  settings: SiteSettings; page:string; reload:()=>Promise<void>; notify:(message:string)=>void;
+export function PageTextTools({ settings, navigate, reload, notify }: {
+  settings: SiteSettings; navigate: Navigate; reload:()=>Promise<void>; notify:(message:string)=>void;
 }) {
   const [editing,setEditing]=useState(false);
   const [target,setTarget]=useState<Target>();
   const [draft,setDraft]=useState('');
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
-  useEffect(()=>{setTarget(undefined); setEditing(false)},[page]);
   useEffect(()=>{
     if (!editing) return;
     const shell = document.querySelector<HTMLElement>('.site-shell');
@@ -105,7 +104,7 @@ export function PageTextTools({ settings, page, reload, notify }: {
     <button type="button" className="page-edit-toggle" aria-label={editing?'退出编辑':'编辑此页'} title={editing?'退出编辑':'编辑此页'} aria-pressed={editing} onClick={()=>setEditing(!editing)}>
       {editing?<X size={15}/>:<Pencil size={15}/>}<span>{editing?'退出编辑':'编辑此页'}</span>
     </button>
-    {editing && !target && <div className="page-edit-hint" role="status">点选虚线文字即可编辑。 <a href="/admin/copy">全部文案 ↗</a></div>}
+    {editing && !target && <div className="page-edit-hint" role="status">点选虚线文字即可编辑。 <GalleryLink href="/admin/copy" navigate={navigate}>全部文案 ↗</GalleryLink></div>}
     {target && <Modal title={target.label} onClose={close} dismissible={!busy}><form onSubmit={save}>
       <p className="inline-scope">{target.scope}</p>
       <Field label={target.label}>{target.multiline?<textarea autoFocus rows={4} {...control}/>:<input autoFocus {...control}/>}</Field>

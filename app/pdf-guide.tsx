@@ -1,7 +1,8 @@
 'use client';
 import sections from '@/lib/guide-content.json';
+import { GalleryLink, type Navigate } from './ui';
 
-export function PdfGuide() {
+export function PdfGuide({ navigate }: { navigate: Navigate }) {
   return <main className="page-content usage-guide" style={{maxWidth:900,marginInline:'auto'}}>
     <div className="page-heading">
       <span className="section-script" lang="en">Page by page</span>
@@ -9,7 +10,7 @@ export function PdfGuide() {
       <p>六页导览，按页预览。需要放大文字或使用朗读时，可切换文字版。</p>
       <div style={{display:'flex',flexWrap:'wrap',gap:12}}>
         <a className="btn" href="/guide.pdf" download="afterimage-guide.pdf">下载原 PDF ↓</a>
-        <a className="btn" href="/guide">打开文字版导览 ↗</a>
+        <GalleryLink className="btn" href="/guide" navigate={navigate}>打开文字版导览 ↗</GalleryLink>
       </div>
     </div>
     <nav aria-label="PDF 页目录" style={{display:'flex',flexWrap:'wrap',gap:'4px 22px',marginBottom:28}}>
@@ -21,6 +22,6 @@ export function PdfGuide() {
         <img src={'/guide-pages/page-'+(i+1)+'.webp'} width={800} height={1424} alt={'使用导览第 '+(i+1)+' 页：'+section.title+'。完整文字可从本页顶部的文字版导览阅读。'} loading={i===0?'eager':'lazy'} decoding="async" style={{width:'100%',height:'auto',maxWidth:'100%',display:'block'}}/>
       </figure>
     </section>)}
-    <p className="muted"><a href="/guide" style={{textDecoration:'underline'}}>文字版导览</a> · <a href="/about" style={{textDecoration:'underline'}}>返回关于</a></p>
+    <p className="muted"><GalleryLink href="/guide" navigate={navigate} style={{textDecoration:'underline'}}>文字版导览</GalleryLink> · <GalleryLink href="/about" navigate={navigate} style={{textDecoration:'underline'}}>返回关于</GalleryLink></p>
   </main>;
 }
