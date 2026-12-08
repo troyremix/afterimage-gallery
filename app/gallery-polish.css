@@ -1,0 +1,706 @@
+/* Curatorial polish layer: archival surfaces, tactile controls, balanced grids, and darkroom lightbox.
+   Prints always preserve their own native color; effects stay strictly on walls, mats, and chrome. */
+
+/* 1. Sticky Header Elevation & Reading Progress */
+.site-header {
+  transition: background-color 260ms ease, box-shadow 260ms ease, border-color 260ms ease, backdrop-filter 260ms ease;
+}
+.site-header.is-scrolled {
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  backdrop-filter: blur(14px) saturate(1.06);
+  -webkit-backdrop-filter: blur(14px) saturate(1.06);
+  box-shadow: 0 6px 24px -14px rgba(42, 23, 16, 0.22);
+}
+:root[data-lights=off] .site-header.is-scrolled {
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  box-shadow: 0 10px 28px -12px rgba(8, 3, 5, 0.62);
+}
+.main-nav a {
+  transition: color 200ms ease;
+}
+.main-nav a::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 22%;
+  right: 22%;
+  height: 1.5px;
+  background: var(--accent);
+  border-radius: 1px;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 260ms cubic-bezier(.22, .68, .28, 1), opacity 220ms ease;
+  opacity: 0;
+}
+.main-nav a:hover::after {
+  transform: scaleX(.45);
+  opacity: .55;
+}
+.main-nav a.active::after {
+  left: 18%;
+  right: 18%;
+  width: auto;
+  height: 2px;
+  transform: scaleX(1);
+  opacity: 1;
+}
+
+/* Brass SiteLamp micro-polish */
+.site-lamp {
+  transition: transform 180ms ease, opacity 180ms ease;
+}
+.site-lamp:hover .lamp-plate {
+  filter: brightness(1.05);
+}
+.site-lamp:active .lamp-lever {
+  filter: brightness(1.08);
+}
+
+/* Reading Progress Hairline for Photobook & Exhibition */
+.reading-progress {
+  position: fixed;
+  top: 84px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 7;
+  pointer-events: none;
+  background: transparent;
+}
+.reading-progress-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--brass, #c99c68), var(--accent));
+  transition: transform 90ms linear;
+}
+@media (max-width: 1024px) {
+  .reading-progress { top: 72px; }
+}
+@media (max-width: 760px) {
+  .reading-progress { top: 68px; }
+}
+
+/* Subtle archival paper micro-grain strictly on background surfaces (never over image pixels) */
+.site-shell :is(.page-content, .about-page)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: .028;
+  background-image: radial-gradient(rgba(57, 38, 30, 0.7) 0.55px, transparent 0.55px);
+  background-size: 6px 6px;
+}
+:root[data-lights=off] .site-shell :is(.page-content, .about-page)::after {
+  opacity: .035;
+  background-image: radial-gradient(rgba(246, 231, 206, 0.45) 0.55px, transparent 0.55px);
+}
+
+/* 2. Viewing Room Double-Mat & Portrait/Landscape Proportion Harmony */
+.print-mat {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  transition: box-shadow 360ms ease, transform 360ms cubic-bezier(.22, .68, .28, 1);
+  cursor: zoom-in;
+}
+.print-mat[data-orientation=portrait] {
+  padding-inline: clamp(22px, 4.2vw, 68px);
+  padding-block: clamp(14px, 1.8vw, 28px);
+}
+.print-window {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(5px, .65vw, 10px);
+  background: #ece9e1;
+  box-shadow:
+    inset 0 0 0 1px rgba(105, 84, 66, 0.22),
+    inset 1px 1px 4px rgba(45, 29, 20, 0.14),
+    0 1px 0 rgba(255, 250, 240, 0.85);
+}
+:root[data-lights=off] .print-window {
+  background: #dbd6cc;
+  box-shadow:
+    inset 0 0 0 1px rgba(60, 42, 34, 0.28),
+    inset 1px 1px 5px rgba(20, 12, 10, 0.2),
+    0 1px 0 rgba(255, 246, 234, 0.35);
+}
+.print-window .mounted-print {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+  box-shadow: 0 0 0 1px rgba(38, 26, 20, 0.12);
+  animation: change-print-refined 440ms cubic-bezier(.22, .68, .28, 1);
+}
+@keyframes change-print-refined {
+  from { opacity: .28; transform: scale(.992); }
+  to { opacity: 1; transform: scale(1); }
+}
+.print-magnify {
+  right: 22px;
+  bottom: 22px;
+  width: auto;
+  height: 34px;
+  padding: 0 12px;
+  gap: 6px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: rgba(248, 237, 220, 0.92);
+  backdrop-filter: blur(8px);
+  color: #4c2620;
+  font-size: 11px;
+  letter-spacing: .06em;
+  box-shadow: 0 4px 14px rgba(26, 12, 10, 0.22), 0 0 0 1px rgba(186, 146, 108, 0.4);
+  transform: translateY(4px);
+  transition: opacity 220ms ease, transform 240ms cubic-bezier(.22, .68, .28, 1);
+}
+.print-mat:hover .print-magnify,
+.print-mat:focus-visible .print-magnify {
+  opacity: 1;
+  transform: translateY(0);
+}
+.print-label {
+  margin-top: 15px;
+}
+.print-label-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.print-label-medium {
+  font-family: var(--sans);
+  font-size: 11px;
+  color: #dfc1aa;
+  letter-spacing: .04em;
+  opacity: .85;
+}
+.room-admit {
+  transition: background-color 220ms ease, transform 220ms cubic-bezier(.22, .68, .28, 1), box-shadow 220ms ease;
+}
+.room-admit svg {
+  transition: transform 240ms cubic-bezier(.22, .68, .28, 1);
+}
+.room-admit:hover svg {
+  transform: translate(2px, -2px);
+}
+
+/* Darkroom Contact Sheet Upgrades */
+.contact-sheet {
+  position: relative;
+}
+.contact-inner {
+  padding-block: 14px;
+}
+.contact-frame {
+  position: relative;
+  transition: transform 220ms cubic-bezier(.22, .68, .28, 1), color 200ms ease;
+}
+.contact-window {
+  border-radius: 2px;
+  opacity: .64;
+  transition: opacity 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+}
+.contact-frame:hover .contact-window,
+.contact-frame:focus-visible .contact-window {
+  opacity: .92;
+}
+.contact-frame[aria-pressed=true] .contact-window {
+  opacity: 1;
+  outline: 1.5px solid #ecc48f;
+  outline-offset: 2px;
+  box-shadow: 0 0 14px rgba(236, 196, 143, 0.24);
+}
+@media (hover: hover) and (pointer: fine) {
+  .contact-frame:hover {
+    transform: translateY(-2px);
+    color: #f3e0c6;
+  }
+}
+.contact-arrows {
+  gap: 8px;
+}
+.contact-arrows button {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(215, 181, 148, 0.24);
+  background: rgba(255, 240, 218, 0.04);
+  color: #f0dcc3;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 160ms ease;
+}
+.contact-arrows button + button::before {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .contact-arrows button:hover {
+    background: rgba(236, 196, 143, 0.14);
+    border-color: rgba(236, 196, 143, 0.56);
+    color: #fff6e8;
+  }
+}
+.contact-kbd-hint {
+  font: 10px/1 ui-monospace, monospace;
+  color: #9f8778;
+  letter-spacing: .08em;
+  margin-left: 6px;
+  padding: 4px 7px;
+  border: 1px solid rgba(182, 157, 142, 0.22);
+  border-radius: 3px;
+  user-select: none;
+}
+@media (max-width: 900px) {
+  .contact-kbd-hint { display: none; }
+}
+
+/* 3. Album Directory Polish */
+.directory-entry {
+  transition: color 220ms ease, background-color 220ms ease;
+}
+.directory-entry:hover {
+  color: var(--accent);
+}
+.folio-note-wrap {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.folio-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  letter-spacing: .1em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.folio-print {
+  border-radius: 2px;
+  box-shadow: 0 1px 2px rgba(46, 28, 23, 0.16), 0 14px 28px -18px rgba(46, 28, 23, 0.45);
+}
+.folio-image {
+  transition: opacity 380ms cubic-bezier(.22, .68, .28, 1), transform 520ms cubic-bezier(.22, .68, .28, 1);
+  transform: scale(1.018);
+}
+.folio-image[data-visible=true] {
+  opacity: 1;
+  transform: scale(1);
+}
+.folio-open svg {
+  transition: transform 240ms cubic-bezier(.22, .68, .28, 1);
+}
+.folio-link:hover .folio-open svg {
+  transform: translate(2px, -2px);
+}
+
+/* 4. Balanced Column Masonry & Work Card Polish */
+.work-masonry {
+  display: flex;
+  align-items: flex-start;
+  gap: 30px;
+}
+.work-masonry-col {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 38px;
+}
+.work-masonry .work-card {
+  margin: 0;
+}
+.work-card {
+  transition: transform 280ms cubic-bezier(.22, .68, .28, 1);
+}
+.work-image {
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--line) 76%, transparent);
+  box-shadow: 0 1px 2px rgba(42, 26, 20, 0.06);
+  transition: box-shadow 320ms ease, border-color 280ms ease;
+}
+.work-card:hover .work-image {
+  box-shadow: 0 14px 30px -18px rgba(42, 24, 18, 0.36);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.work-image img {
+  transition: transform 680ms cubic-bezier(.2, .65, .3, 1), opacity 380ms ease;
+}
+.work-image img[data-loaded=false] {
+  opacity: 0;
+}
+.work-image img[data-loaded=true] {
+  opacity: 1;
+}
+.work-hover {
+  background: linear-gradient(180deg, rgba(28, 18, 15, 0.04) 40%, rgba(28, 18, 15, 0.32) 100%);
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 14px;
+  transition: opacity 260ms ease;
+}
+.work-hover-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(251, 239, 221, 0.92);
+  color: #4f2822;
+  box-shadow: 0 4px 12px rgba(20, 10, 8, 0.22);
+  transform: translateY(6px);
+  transition: transform 260ms cubic-bezier(.22, .68, .28, 1);
+}
+.work-card:hover .work-hover-pill,
+.work-card:focus-visible .work-hover-pill {
+  transform: translateY(0);
+}
+.work-caption {
+  padding-top: 13px;
+}
+.work-caption h3 {
+  transition: color 200ms ease;
+}
+.work-card:hover .work-caption h3 {
+  color: var(--accent);
+}
+
+@media (max-width: 760px) {
+  .work-masonry {
+    gap: 16px;
+  }
+  .work-masonry-col {
+    gap: 24px;
+  }
+}
+
+/* 5. Index Archive Filter & Search Polish */
+.archive-count-filtered {
+  font-size: .46em;
+  color: var(--muted);
+  margin-left: 2px;
+}
+.search-box {
+  position: relative;
+  border-bottom: 1px solid transparent;
+  transition: border-color 220ms ease;
+  padding-inline: 2px;
+}
+.search-box:focus-within {
+  border-bottom-color: var(--accent);
+}
+.search-box input:focus {
+  outline: none;
+}
+.search-clear {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--muted);
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.search-clear:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+.year-filter {
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--panel);
+  color: var(--ink);
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.tag-filter button {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease;
+}
+.tag-filter button:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+.tag-filter button.active {
+  background: color-mix(in srgb, var(--accent) 11%, var(--panel));
+  border-color: color-mix(in srgb, var(--accent) 36%, transparent);
+  color: var(--accent);
+}
+.filter-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--accent);
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+  margin-left: auto;
+  transition: background-color 180ms ease;
+}
+.filter-reset-btn:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+/* 6. Gentle Scroll Reveal for Photobook & Exhibition Plates */
+[data-reveal=pending] {
+  opacity: 0;
+  transform: translateY(16px);
+}
+[data-reveal=shown] {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 640ms cubic-bezier(.22, .68, .28, 1), transform 680ms cubic-bezier(.22, .68, .28, 1);
+}
+:root[data-motion=reduced] [data-reveal=pending] {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal=pending] {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Floating Back-to-Top Pill for long photobooks & exhibitions */
+.scroll-top-pill {
+  position: fixed;
+  right: max(22px, env(safe-area-inset-right));
+  bottom: max(24px, env(safe-area-inset-bottom));
+  z-index: 12;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  backdrop-filter: blur(10px);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 22px -10px rgba(32, 18, 14, 0.35);
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  transition: opacity 240ms ease, transform 240ms cubic-bezier(.22, .68, .28, 1), background-color 180ms ease, color 180ms ease;
+}
+.scroll-top-pill.visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.scroll-top-pill:hover {
+  background: var(--soft);
+  color: var(--accent);
+}
+
+/* 7. Pro Gallery Lightbox: Smooth Pan/Zoom, Slideshow, Auto-Hide Focus Mode */
+.lightbox-slideshow-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--line) 45%, transparent);
+}
+.lightbox-slideshow-fill {
+  height: 100%;
+  width: 100%;
+  background: var(--accent);
+  transform-origin: left center;
+  animation: lightbox-slide-progress 5.2s linear forwards;
+}
+@keyframes lightbox-slide-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.lightbox .print-stage[data-print-zoomed=true] {
+  overflow: hidden !important;
+  align-items: center !important;
+  justify-content: center !important;
+  touch-action: none !important;
+}
+.lightbox .print-stage[data-print-zoomed=true] .print-photo {
+  cursor: grab;
+  transform-origin: center center;
+}
+.lightbox .print-stage[data-print-zoomed=true][data-panning=true] .print-photo {
+  cursor: grabbing;
+  transition: none !important;
+}
+.lightbox .print-photo {
+  will-change: transform;
+  transition: transform 240ms cubic-bezier(.22, .72, .28, 1), opacity 220ms ease;
+}
+.lightbox .print-photo[data-photo-loading=true] {
+  opacity: .55;
+}
+.lightbox-prev,
+.lightbox-next {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  box-shadow: 0 6px 18px -10px rgba(24, 14, 10, 0.35);
+  transition: background-color 180ms ease, transform 180ms ease, border-color 180ms ease, opacity 200ms ease;
+}
+.lightbox-prev:hover,
+.lightbox-next:hover {
+  background: var(--soft);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.lightbox-prev:active,
+.lightbox-next:active {
+  transform: scale(.94);
+}
+.lightbox-zoom-reset {
+  min-width: 46px;
+  padding: 5px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.lightbox-zoom-reset:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+.lightbox-zoom-reset.is-zoomed {
+  color: var(--accent);
+  font-weight: 500;
+}
+.lightbox-tools .icon-btn[aria-pressed=true] {
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+  color: var(--accent);
+}
+.lightbox-info {
+  width: 290px;
+  padding: 24px 20px 24px 24px;
+  animation: lightbox-drawer-in 260ms cubic-bezier(.22, .68, .28, 1);
+}
+@keyframes lightbox-drawer-in {
+  from { opacity: 0; transform: translateX(14px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.lightbox-info dl {
+  grid-template-columns: 56px 1fr;
+  gap: 12px 14px;
+  font-size: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.lightbox-info .tags {
+  gap: 6px;
+  margin-top: 18px;
+}
+.lightbox-info .tags button,
+.lightbox-info .tags span {
+  font-size: 11px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  transition: border-color 160ms ease, color 160ms ease, background-color 160ms ease;
+}
+.lightbox-info .tags button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.lightbox-shortcuts {
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: 10px;
+  color: var(--muted);
+}
+.lightbox-shortcuts kbd {
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--panel);
+  color: var(--ink);
+  margin-right: 4px;
+}
+.lightbox .filmstrip button {
+  border-radius: 2px;
+  overflow: hidden;
+  transition: opacity 200ms ease, transform 200ms ease, border-color 200ms ease;
+}
+.lightbox .filmstrip button.active {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px -4px rgba(32, 18, 12, 0.4);
+}
+.lightbox.minimal .lightbox-main {
+  padding: clamp(20px, 3.5vw, 44px);
+}
+.exit-focus {
+  bottom: max(20px, calc(env(safe-area-inset-bottom) + 12px));
+  right: max(22px, env(safe-area-inset-right));
+  border-radius: 999px;
+  padding: 9px 16px;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  background: color-mix(in srgb, var(--panel) 84%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px -10px rgba(20, 10, 8, 0.38);
+  transition: opacity 320ms ease, transform 240ms ease, background-color 180ms ease;
+}
+.exit-focus.is-idle {
+  opacity: .16;
+}
+.exit-focus:hover,
+.exit-focus:focus-visible {
+  opacity: 1 !important;
+  background: var(--panel);
+}
+
+/* Reduced motion overrides */
+:root[data-motion=reduced] .mounted-print,
+:root[data-motion=reduced] .lightbox-info,
+:root[data-motion=reduced] .lightbox-slideshow-fill,
+:root[data-motion=reduced] .folio-image,
+:root[data-motion=reduced] [data-reveal] {
+  animation: none !important;
+  transition: none !important;
+  transform: none !important;
+  opacity: 1 !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mounted-print,
+  .lightbox-info,
+  .folio-image,
+  [data-reveal] {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}

@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Maximize2 } from 'lucide-react';
 import { recordTextRef } from '@/lib/demo';
+import { mediumLabel } from '@/lib/site-copy';
 import { useSiteText } from './copy-context';
+import { preloadImage } from './use-reveal';
 import type { Album, Exhibition, SiteSettings, Work } from '@/lib/model';
 
 type Props = {
@@ -32,22 +34,37 @@ export function ViewingRoom({ works, exhibitions, settings, navigate, onOpen }: 
   const description = settings.tagline || show?.description;
   const total = frames.length;
   const counter = (n: number) => String(n).padStart(2, '0');
+  const isPortrait = work && Number.isFinite(work.width) && Number.isFinite(work.height) && work.height > work.width * 1.04;
+
+  useEffect(() => {
+    if (total < 2) return;
+    preloadImage(frames[(index + 1) % total]?.image);
+    preloadImage(frames[(index - 1 + total) % total]?.image);
+  }, [frames, index, total]);
 
   return (
     <section className="viewing-room" aria-label={text('homeRegion')}>
       <div className="room-stage">
         <div className="room-print" id="featured-print">
           {work ? (
-            <button className="print-mat" aria-label={text('homeZoom', {title:work.title})}
+            <button className="print-mat" data-orientation={isPortrait ? 'portrait' : 'landscape'}
+              aria-label={text('homeZoom', {title:work.title})}
               onClick={event => onOpen(frames, index, event.currentTarget)}>
-              <img key={work.id} className="mounted-print" src={work.image} alt={work.alt || work.title}
-                fetchPriority="high" style={{ objectPosition: work.focus_x + '% ' + work.focus_y + '%' }} />
-              <span className="print-magnify" aria-hidden="true"><Maximize2 size={16}/></span>
+              <span className="print-window" style={work.width > 0 && work.height > 0 ? { aspectRatio: `${work.width} / ${work.height}` } : undefined}>
+                <img key={work.id} className="mounted-print" src={work.image} alt={work.alt || work.title}
+                  width={work.width > 0 ? work.width : undefined} height={work.height > 0 ? work.height : undefined}
+                  fetchPriority="high" style={{ objectPosition: work.focus_x + '% ' + work.focus_y + '%' }} />
+              </span>
+              <span className="print-magnify" aria-hidden="true"><Maximize2 size={14}/><span>观画</span></span>
             </button>
           ) : <div className="print-mat vacant-print"><span data-edit="copy:homeEmpty">{text('homeEmpty')}</span></div>}
           {work && (
             <div className="print-label" aria-live="polite">
-              <span data-edit={recordTextRef('works',work.id,'title')}>{work.title}</span><span>{counter(index + 1)} / {counter(total)}</span>
+              <span data-edit={recordTextRef('works',work.id,'title')}>{work.title}</span>
+              <span className="print-label-meta">
+                <span className="print-label-medium">{mediumLabel(text, work.medium)}{work.date ? ' · ' + work.date.slice(0, 4) : ''}</span>
+                <span>{counter(index + 1)} / {counter(total)}</span>
+              </span>
             </div>
           )}
         </div>
@@ -130,8 +147,9 @@ function ContactSheet({ frames, index, select }: {
           ))}
         </div>
         {total > 1 && <div className="contact-arrows">
-          <button type="button" aria-label={text('homePrev')} onClick={() => select((index - 1 + total) % total)}><ArrowLeft size={17}/></button>
-          <button type="button" aria-label={text('homeNext')} onClick={() => select((index + 1) % total)}><ArrowRight size={17}/></button>
+          <button type="button" aria-label={text('homePrev')} onClick={() => select((index - 1 + total) % total)}><ArrowLeft size={16}/></button>
+          <button type="button" aria-label={text('homeNext')} onClick={() => select((index + 1) % total)}><ArrowRight size={16}/></button>
+          <span className="contact-kbd-hint" aria-hidden="true">← →</span>
         </div>}
       </div>
     </div>
@@ -242,7 +260,16 @@ export function AlbumDirectory({ albums, navigate }: DirectoryProps) {
             </span>
           </span>
           <span className="folio-caption">
-            <span className="folio-note" data-edit={recordTextRef('albums',active.id,'description')}>{active.description}</span>
+            <span className="folio-note-wrap">
+              {(active.category || active.year) && (
+                <span className="folio-meta-row">
+                  {active.category && <span data-edit={recordTextRef('albums',active.id,'category')}>{active.category}</span>}
+                  {active.category && active.year && <span aria-hidden="true">·</span>}
+                  {active.year && <span data-edit={recordTextRef('albums',active.id,'year')}>{active.year}</span>}
+                </span>
+              )}
+              <span className="folio-note" data-edit={recordTextRef('albums',active.id,'description')}>{active.description}</span>
+            </span>
             <span data-edit="copy:albumsEnter" className="folio-open">{text('albumsEnter')} <ArrowUpRight size={16}/></span>
           </span>
         </a>

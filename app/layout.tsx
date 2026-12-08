@@ -10,6 +10,7 @@ import './photobook.css';
 import './gallery-type.css';
 import './gallery-light.css';
 import './print-motion.css';
+import './gallery-polish.css';
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {

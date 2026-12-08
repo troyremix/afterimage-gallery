@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { lightStoragePrefix, type LightingArea } from '@/lib/lighting';
 import { useSiteText } from './copy-context';
 
@@ -23,7 +23,7 @@ export function SiteLighting({ area, page, ready, children }: {
     };
   }, [page, ready, areaKey]);
 
-  function toggle() {
+  const toggle = useCallback(() => {
     const data = document.documentElement.dataset;
     const next = data.lights === 'off' ? 'on' : 'off';
     data.lampFading = 'true';
@@ -33,7 +33,22 @@ export function SiteLighting({ area, page, ready, children }: {
     catch { /* The in-page choice survives navigation when storage is unavailable. */ }
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => { delete data.lampFading; }, 460);
-  }
+  }, [area, areaKey]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'l' && event.key !== 'L') return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.matches('input,textarea,select') || target.isContentEditable)) return;
+      if (document.querySelector('.site-shell[data-page-editing="true"]')) return;
+      event.preventDefault();
+      toggle();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [ready, toggle]);
 
   return <LightContext.Provider value={{ on, toggle }}>{children}</LightContext.Provider>;
 }
@@ -44,7 +59,7 @@ export function SiteLamp() {
   if (!light) return null;
   const action = light.on ? 'showLampOff' : 'showLampOn';
   return <button type="button" className="site-lamp" role="switch" aria-checked={light.on}
-    aria-label={text('showLamp')} title={text('showLamp') + ' · ' + text(action)} onClick={light.toggle}>
+    aria-label={text('showLamp')} title={text('showLamp') + ' · ' + text(action) + ' (L)'} onClick={light.toggle}>
     <span className="lamp-caption">
       <span data-edit="copy:showLamp">{text('showLamp')}</span>
       <small data-edit={'copy:' + action}>{text(action)}</small>
